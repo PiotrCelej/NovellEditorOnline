@@ -1,0 +1,13 @@
+const CACHE = 'atrament-shell-v5';
+const ASSETS = ['/', '/index.html', '/static/style.css', '/static/app.js', '/static/model.js', '/static/editor.js', '/static/storage.js', '/static/archive.js', '/static/drive.js', '/static/i18n.js', '/static/focus.js', '/static/notes.js', '/static/locales/pl.js', '/static/locales/en.js', '/manifest.webmanifest', '/static/icon.svg', '/static/icon-192.png', '/static/icon-512.png'];
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS)));
+});
+self.addEventListener('activate', event => {
+  event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith('atrament-') && key !== CACHE).map(key => caches.delete(key)))).then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', event => {
+  if (event.request.method !== 'GET' || new URL(event.request.url).origin !== self.location.origin) return;
+  // Cache only the versioned shell. Never intercept Google APIs or cache tokens/documents.
+  event.respondWith(caches.match(event.request).then(cached => cached || fetch(event.request)));
+});
