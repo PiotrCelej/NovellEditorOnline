@@ -1,5 +1,6 @@
 import {t} from './i18n.js';
 import {projectEntries,fromEntries,uid,clone} from './model.js';
+import {isNative,nativeRequest} from './native.js';
 const API='https://www.googleapis.com/drive/v3',UPLOAD='https://www.googleapis.com/upload/drive/v3';
 const SCOPE='https://www.googleapis.com/auth/drive.file';
 const quote=value=>String(value).replace(/\\/g,'\\\\').replace(/'/g,"\\'");
@@ -8,6 +9,7 @@ export class Drive{
   constructor(){this.token=null;this.expires=0;this.user=null;this.loading=null;}
   get connected(){return !!this.token && Date.now()<this.expires;}
   loadIdentity(){
+    if(isNative)return Promise.resolve();
     if(window.google?.accounts?.oauth2)return Promise.resolve();
     if(this.loading)return this.loading;
     this.loading=new Promise((resolve,reject)=>{
@@ -18,6 +20,11 @@ export class Drive{
   }
   async connect(clientId){
     if(!navigator.onLine)throw new DriveError(t('drive.offlineConnect'),'offline');
+    if(isNative){
+      const response=await nativeRequest('oauthConnect',{clientId});
+      this.token=response.access_token;this.expires=Date.now()+(Number(response.expires_in||3600)-60)*1000;
+      this.user=(await this.request('/about?fields=user(permissionId,displayName,emailAddress)')).user;return this.user;
+    }
     if(!clientId.trim().endsWith('.apps.googleusercontent.com'))throw new Error(t('drive.invalidClient'));
     await this.loadIdentity();
     await new Promise((resolve,reject)=>{
@@ -29,13 +36,14 @@ export class Drive{
     this.user=(await this.request('/about?fields=user(permissionId,displayName,emailAddress)')).user;
     return this.user;
   }
-  disconnect(){if(this.token && window.google?.accounts?.oauth2)google.accounts.oauth2.revoke(this.token,()=>{});this.token=null;this.expires=0;this.user=null;}
+  disconnect(){if(isNative&&this.token)nativeRequest('oauthDisconnect',{token:this.token}).catch(()=>{});else if(this.token && window.google?.accounts?.oauth2)google.accounts.oauth2.revoke(this.token,()=>{});this.token=null;this.expires=0;this.user=null;}
   async request(path,options={},upload=false){
     if(!navigator.onLine)throw new DriveError(t('drive.offlineRequest'),'offline');
     if(!this.connected)throw new DriveError(t('drive.reconnect'),'auth');
     let response;
     try{response=await fetch((upload?UPLOAD:API)+path,{...options,headers:{Authorization:`Bearer ${this.token}`,...options.headers},signal:AbortSignal.timeout(45000)});}catch{throw new DriveError(t('drive.requestFailed'),'offline');}
     if(!response.ok){const detail=await response.json().catch(()=>({}));if(response.status===401){this.token=null;throw new DriveError(t('drive.expired'),'auth');}throw new DriveError(t('drive.apiError',{status:response.status,message:detail.error?.message||t('drive.apiFailed')}),response.status);}
+    if(options.raw==='bytes')return new Uint8Array(await response.arrayBuffer());
     if(options.raw)return response.text();return response.status===204?null:response.json();
   }
   async list(query,fields='id,name,appProperties,createdTime'){
@@ -50,14 +58,15 @@ export class Drive{
   async readRevision(rootId,revision){
     const files=await this.list(`'${quote(revision.id)}' in parents`);
     const entries=[];
-    for(const file of files){if(!file.appProperties?.path)continue;entries.push({name:file.appProperties.path,text:await this.request(`/files/${encodeURIComponent(file.id)}?alt=media`,{raw:true})});}
+    for(const file of files){if(!file.appProperties?.path)continue;entries.push({name:file.appProperties.path,bytes:await this.request(`/files/${encodeURIComponent(file.id)}?alt=media`,{raw:'bytes'})});}
     const project=fromEntries(entries);
     project.drive={folderId:rootId,headId:revision.id,savedRevision:project.revision,account:this.user.permissionId};return project;
   }
   async uploadEntry(folderId,entry){
     const boundary=`atrament_${uid()}`;
     const metadata={name:entry.name.split('/').at(-1),parents:[folderId],appProperties:{path:entry.name}};
-    const body=new Blob([`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n`,JSON.stringify(metadata),`\r\n--${boundary}\r\nContent-Type: ${entry.name.endsWith('.json')?'application/json':'text/plain'}; charset=UTF-8\r\n\r\n`,entry.text,`\r\n--${boundary}--`]);
+    const type=entry.bytes?'application/octet-stream':entry.name.endsWith('.json')?'application/json; charset=UTF-8':'text/plain; charset=UTF-8';
+    const body=new Blob([`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n`,JSON.stringify(metadata),`\r\n--${boundary}\r\nContent-Type: ${type}\r\n\r\n`,entry.bytes??entry.text,`\r\n--${boundary}--`]);
     return this.request('/files?uploadType=multipart&fields=id',{method:'POST',headers:{'Content-Type':`multipart/related; boundary=${boundary}`},body},true);
   }
   async sync(input){

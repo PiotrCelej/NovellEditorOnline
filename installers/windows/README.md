@@ -1,0 +1,32 @@
+# Atrament — Windows x64
+
+Wymagania: Windows 10/11 w wersji 64-bitowej. Pakiet zawiera własny silnik Electron/Chromium i Node.js; Python, Node, Chrome i uruchamianie serwera nie są potrzebne. Edycja oraz pliki lokalne działają bez internetu.
+
+## Instalacja
+
+1. Zachowaj razem `Atrament-Windows-x64.zip`, `install.ps1` i `install.cmd`.
+2. Zamknij uruchomiony Atrament przed aktualizacją.
+3. Uruchom `install.cmd` albo w PowerShell: `powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1`.
+4. Otwórz **Atrament** z menu Start. Instalacja dotyczy bieżącego użytkownika i nie wymaga administratora.
+
+Program znajduje się w `%LOCALAPPDATA%\Programs\Atrament\1.0.0\Atrament`. Możesz też rozpakować ZIP i uruchomić `Atrament\Atrament.exe` bez instalacji. Zachowaj cały katalog programu, nie sam plik EXE. Pakiet nie ma własnego certyfikatu wydawcy Atrament ani automatycznych aktualizacji.
+
+## Zapis i przenoszenie danych
+
+Stan aplikacji, ustawienia i historia: `%APPDATA%\Atrament`. Osobne pliki projektu: systemowy katalog **Dokumenty → Atrament → Projects → identyfikator projektu**. System może przekierować Dokumenty do OneDrive. Whiteboard oraz załączniki zapisują się w `whiteboard/`, sceny w `teksty/`. Zapis jest automatyczny i nie korzysta z przeglądarkowego File System Access API. **Folder projektu…** pozwala wybrać inny katalog nadrzędny dla bieżącego projektu.
+
+Po zmianie nazwy/usunięciu elementu wcześniejszy plik na dysku zostaje zachowany. Bieżący zestaw opisuje `projekt.json`. Aplikacja nie wczytuje automatycznie zewnętrznych zmian w pojedynczych plikach. Do odtworzenia lub przeniesienia projektu służą **Eksportuj ZIP / Importuj projekt** albo Google Drive.
+
+Przed przejściem z wersji przeglądarkowej wyeksportuj w niej ZIP, a następnie wczytaj go w aplikacji. Dane przeglądarki nie są przenoszone automatycznie. Aktualizacja programu nie usuwa projektów. Aby odinstalować, usuń katalog programu i skrót z menu Start; katalogi danych pozostają.
+
+## Google Drive
+
+1. W swoim dotychczasowym projekcie Google Cloud włącz Drive API i skonfiguruj ekran zgody oraz użytkowników testowych.
+2. Dodaj klienta OAuth **Desktop app**. Klient typu Web application z wersji przeglądarkowej nie jest zamiennikiem.
+3. Pobierz plik JSON klienta. W Atramencie wybierz **Ustawienia → Wczytaj konfigurację Google OAuth…** i wskaż JSON.
+4. Wybierz **Połącz Google Drive**. Logowanie odbywa się w systemowej przeglądarce, a odpowiedź wraca przez chwilowy port na `127.0.0.1`. Aplikacja używa PKCE, sprawdza `state` i prosi tylko o `drive.file`.
+5. Wybierz zapis **To urządzenie + Google Drive**. **Zapisz / Ctrl+S** synchronizuje wszystkie pliki, również Whiteboard. Konflikty zachowują oddzielne wersje, jak w poprzedniej aplikacji.
+
+Używaj klientów Windows, Linux, Android i Web w tym samym projekcie Google Cloud, aby pracowały z tym samym dostępem do plików aplikacji. Token sesji nie jest zapisywany na dysku; po ponownym uruchomieniu lub wygaśnięciu sesji połącz konto ponownie. Rzeczywiste logowanie wymaga Twojej konfiguracji i zgody Google.
+
+Źródło sposobu autoryzacji: [Google OAuth dla aplikacji komputerowych](https://developers.google.com/identity/protocols/oauth2/native-app).

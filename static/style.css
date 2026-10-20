@@ -80,5 +80,11 @@ dialog{border:1px solid #dfe3d6;border-radius:12px;padding:0;width:min(560px,cal
 .notes-resizing,.notes-resizing *{cursor:col-resize!important;user-select:none!important}
 .notes-open .document-scroll{padding-left:clamp(14px,2vw,32px);padding-right:clamp(14px,2vw,32px)}
 .notes-open .paper{padding-left:clamp(16px,2vw,32px);padding-right:clamp(16px,2vw,32px)}
+.whiteboard-hint{font-size:11px;line-height:1.6;color:var(--muted);margin:4px 20px 10px}
+.whiteboard-actions{display:flex;flex-wrap:wrap;gap:0 12px;padding:0 20px}
+.whiteboard-actions .section-action{margin:5px 0}
+.whiteboard-text{min-height:280px;resize:vertical;font:14px/1.7 Georgia,serif}
+.whiteboard-row .row-more{opacity:.7}
+@media(min-width:600px){html[data-runtime="android"] .app-shell{display:grid;grid-template-columns:var(--sidebar-width,30%) minmax(0,1fr)}html[data-runtime="android"] .sidebar{position:relative;width:auto;transform:none;box-shadow:none}html[data-runtime="android"] .workspace{width:auto}html[data-runtime="android"] .menu-button,html[data-runtime="android"] .mobile-close,html[data-runtime="android"] .scrim{display:none}html[data-runtime="android"] .sidebar-resizer{display:block}html[data-runtime="android"] .app-shell.focus-mode{grid-template-columns:1fr}html[data-runtime="android"] .focus-mode .sidebar{display:none}html[data-runtime="android"] .toolbar{overflow-x:auto;flex-shrink:0}html[data-runtime="android"] .toolbar>*{flex-shrink:0}}
 .note-anchor-preview{margin:0;max-height:160px;overflow:auto;white-space:pre-wrap;border-left:3px solid #bcc8ae;background:#f1f3e9;padding:12px;font:italic 14px/1.7 Georgia,serif;overflow-wrap:anywhere}
 @media(max-width:760px){.notes-heading{padding:18px 9px;gap:1px;flex-wrap:wrap}.notes-heading h2{font-size:18px}.notes-heading>div{flex-basis:100%;margin-bottom:7px}.notes-list{padding:10px 6px}.note-card{padding:9px}.note-text{font-size:11px}.note-card-heading{flex-wrap:wrap}.notes-open .document-scroll{padding:25px 8px}.notes-open .paper{padding:24px 12px}.notes-open .page-note{flex-wrap:wrap}.toolbar button.notes-toggle{font-size:10px}}

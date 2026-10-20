@@ -6,6 +6,20 @@ export const GROUPS = {main:'group.main', secondary:'group.secondary', minor:'gr
 export const NODE_TYPES = {part:'node.part', chapter:'node.chapter', scene:'node.scene', folder:'node.folder'};
 export const wordCount = text => (text.match(/[\p{L}\p{N}]+(?:[’'-][\p{L}\p{N}]+)*/gu) || []).length;
 export const safeName = name => name.replace(/[<>:"/\\|?*\x00-\x1f]/g, '-').replace(/[. ]+$/,'').slice(0,100) || 'bez-nazwy';
+export const MAX_PROJECT_BYTES = 100*1024*1024;
+export function bytesToBase64(bytes){
+  let binary='';for(let offset=0;offset<bytes.length;offset+=32768)binary+=String.fromCharCode(...bytes.subarray(offset,offset+32768));
+  return btoa(binary);
+}
+export const base64ToBytes = value => Uint8Array.from(atob(value),char=>char.charCodeAt(0));
+export function uniqueWhiteboardName(items,name,excluding=''){
+  let clean=name.replace(/[<>:"/\\|?*\x00-\x1f]/g,'-').replace(/\.{2,}/g,'.').replace(/[. ]+$/,'')||'bez-nazwy';
+  if(/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(clean))clean='_'+clean;
+  const dot=clean.lastIndexOf('.'),extension=dot>0?clean.slice(dot).slice(0,20):'',base=(extension?clean.slice(0,dot):clean).slice(0,75);
+  let result=base+extension,index=2;
+  while(items.some(item=>item.id!==excluding&&item.name.toLocaleLowerCase('pl')===result.toLocaleLowerCase('pl')))result=`${base}-${index++}${extension}`;
+  return result;
+}
 export function uniqueFilename(project, title, excluding = '') {
   const base = safeName(title.replace(/\.(txt|md)$/i,'')).slice(0,90);
   let name = `${base}.txt`, i = 2;
@@ -17,7 +31,7 @@ export function newProject(title = 'Moja nowa opowieść', sample = false) {
   const project = {version:1,id:uid(),title,kind:'Powieść',updatedAt:new Date().toISOString(),revision:0,
     files:{[file]:{id:file,name:sample?'01-poranek.txt':'pierwsza-scena.txt',title:sample?'Miasto jeszcze śpi':'Pierwsza scena',text:sample?'Miasto budziło się powoli. Za oknem kamienicy na Starym Mieście pierwsze promienie słońca kładły się na mokrym bruku. Helena stała przy kuchennym stole, obracając w dłoniach kopertę, której nie powinna była otwierać.\n\nNie było na niej adresu nadawcy. Tylko jej imię, napisane pochyłym pismem, które rozpoznałaby wszędzie.\n\n— **Niektóre historie nie kończą się wtedy, kiedy odkładamy książkę** — powiedział kiedyś Antoni. Wtedy nie rozumiała, co miał na myśli.\n\nTeraz, trzy lata później, wszystko zaczynało nabierać sensu.\n\nHelena podeszła do okna. W dole, przy wejściu do Kawiarni pod Lipą, ktoś rozkładał krzesła. Zwyczajny poranek. Zwyczajne miasto. A jednak coś się zmieniło.\n\n*Jeszcze jeden list*, pomyślała. *I już nic nie będzie takie samo.*':''}},
     nodes:[{id:root,parent:null,type:'root',title},{id:part,parent:root,type:'part',title:sample?'Akt I · Powrót':'Akt I'},{id:chapter,parent:part,type:'chapter',title:sample?'Rozdział 1 · List':'Rozdział 1'},{id:scene,parent:chapter,type:'scene',title:sample?'Miasto jeszcze śpi':'Pierwsza scena',fileId:file}],
-    characters:[],places:[],notes:[],activeFile:file,drive:null};
+    characters:[],places:[],notes:[],whiteboard:[],activeFile:file,drive:null};
   if(sample){
     project.files[second]={id:second,name:'02-spotkanie.txt',title:'Nieoczekiwane spotkanie',text:'Helena zatrzymała się przed drzwiami kawiarni.\n\nNapisz dalszy ciąg tej historii…'};
     project.nodes.push({id:uid(),parent:chapter,type:'scene',title:'Nieoczekiwane spotkanie',fileId:second});
@@ -55,6 +69,21 @@ export function validateProject(input) {
     const ids=new Set();for(const entity of list){if(!entity || !validId(entity.id) || ids.has(entity.id) || typeof entity.name!=='string' || !entity.name.trim() || !Array.isArray(entity.aliases) || entity.aliases.some(a=>typeof a!=='string') || typeof entity.description!=='string')fail();ids.add(entity.id);}
   }
   if(p.characters.some(c=>!Object.hasOwn(GROUPS,c.group)))fail();
+  p.whiteboard??=[];
+  if(!Array.isArray(p.whiteboard)||p.whiteboard.length>10000)fail();
+  const boardIds=new Set(),boardNames=new Set();let boardSize=0;
+  for(const item of p.whiteboard){
+    if(!item||!validId(item.id)||boardIds.has(item.id)||!['note','attachment'].includes(item.kind)||typeof item.name!=='string'||item.name!==safeName(item.name)||item.name.includes('..')||typeof item.title!=='string'||!item.title.trim()||item.title.length>200)fail();
+    const name=item.name.toLocaleLowerCase('pl');if(boardNames.has(name))fail();boardIds.add(item.id);boardNames.add(name);
+    if(item.kind==='note'){
+      if(!item.name.endsWith('.txt')||typeof item.text!=='string'||item.text.length>10000000)fail();
+      boardSize+=new TextEncoder().encode(item.text).length;
+    }else{
+      if(typeof item.data!=='string'||item.data.length>Math.ceil(MAX_PROJECT_BYTES/3)*4||item.data.length%4!==0||!/^[A-Za-z0-9+/]*={0,2}$/.test(item.data)||typeof item.mime!=='string'||item.mime.length>200)fail();
+      boardSize+=item.data.length/4*3-(item.data.endsWith('==')?2:item.data.endsWith('=')?1:0);
+    }
+    if(boardSize>MAX_PROJECT_BYTES)fail();
+  }
   // Version 1 projects created before scene notes remain readable.
   if(p.notes===undefined)p.notes=[];
   if(!Array.isArray(p.notes) || p.notes.length>20000)fail();
@@ -71,19 +100,29 @@ export function validateProject(input) {
   return p;
 }
 export function projectEntries(project) {
-  const {drive,files,characters,places,notes=[],activeFile,...metadata}=project;
-  return [{name:'projekt.json',text:JSON.stringify({...metadata,activeFile,files:Object.fromEntries(Object.entries(files).map(([id,f])=>[id,{...f,text:undefined}]))},null,2)},
+  const {drive,files,characters,places,notes=[],whiteboard=[],activeFile,...metadata}=project;
+  return [{name:'projekt.json',text:JSON.stringify({...metadata,activeFile,whiteboard:whiteboard.map(({text,data,...item})=>item),files:Object.fromEntries(Object.entries(files).map(([id,f])=>[id,{...f,text:undefined}]))},null,2)},
     {name:'bohaterowie.txt',text:JSON.stringify(characters,null,2)},
     {name:'miejsca.txt',text:JSON.stringify(places,null,2)},
     {name:'notatki.txt',text:JSON.stringify(notes,null,2)},
-    ...Object.values(files).map(f=>({name:`teksty/${f.name}`,text:f.text}))];
+    ...Object.values(files).map(f=>({name:`teksty/${f.name}`,text:f.text})),
+    ...whiteboard.map(item=>item.kind==='note'?{name:`whiteboard/${item.name}`,text:item.text}:{name:`whiteboard/${item.name}`,bytes:base64ToBytes(item.data),mime:item.mime})];
 }
 export function fromEntries(entries){
-  const map=new Map(entries.map(e=>[e.name,e.text]));
+  const map=new Map();
+  for(const entry of entries){if(map.has(entry.name))throw new Error(t('archive.paths'));map.set(entry.name,entry);}
+  const text=name=>{const entry=map.get(name);if(!entry)throw new Error(t('archive.missingFile',{name}));return entry.text??new TextDecoder('utf-8',{fatal:true}).decode(entry.bytes);};
   if(!map.has('projekt.json'))throw new Error(t('archive.noManifest'));
-  const p=JSON.parse(map.get('projekt.json'));
-  p.characters=JSON.parse(map.get('bohaterowie.txt'));p.places=JSON.parse(map.get('miejsca.txt'));
-  p.notes=map.has('notatki.txt')?JSON.parse(map.get('notatki.txt')):p.notes||[];
-  for(const f of Object.values(p.files||{})){if(!map.has(`teksty/${f.name}`))throw new Error(t('archive.missingFile',{name:f.name}));f.text=map.get(`teksty/${f.name}`);}
+  const p=JSON.parse(text('projekt.json'));
+  p.characters=JSON.parse(text('bohaterowie.txt'));p.places=JSON.parse(text('miejsca.txt'));
+  p.notes=map.has('notatki.txt')?JSON.parse(text('notatki.txt')):p.notes||[];
+  for(const f of Object.values(p.files||{}))f.text=text(`teksty/${f.name}`);
+  if(p.whiteboard!==undefined&&!Array.isArray(p.whiteboard))throw new Error(t('archive.invalidProject'));
+  for(const item of p.whiteboard||[]){
+    const path=`whiteboard/${item.name}`,entry=map.get(path);
+    if(!entry)throw new Error(t('archive.missingFile',{name:path}));
+    if(item.kind==='note')item.text=text(path);
+    else item.data=bytesToBase64(entry.bytes??new TextEncoder().encode(entry.text));
+  }
   return validateProject(p);
 }

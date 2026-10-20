@@ -6,8 +6,11 @@ import {createZip,readZip,download} from './archive.js';
 import {Drive} from './drive.js';
 import {createFocusMode} from './focus.js';
 import {NotesPanel,rebaseNotes} from './notes.js';
+import {createWhiteboard} from './whiteboard.js';
+import {ProjectFolder} from './project-folder.js';
+import {isNative,nativePlatform,nativeRequest} from './native.js';
 
-const $=selector=>document.querySelector(selector),drive=new Drive();
+const $=selector=>document.querySelector(selector),drive=new Drive(),projectFolder=new ProjectFolder();
 let project,settings={clientId:'',destination:'local',font:'serif',size:20,zoom:100,highlights:true,sidebarWidth:null,language:'pl',notesOpen:false,notesWidth:300},ui={closed:new Set(['files']),collapsed:new Set(),query:''};
 let saveTimer,toastTimer,writeQueue=Promise.resolve(),persistedRevision=-1,persistedId='',saveFailed=false,syncing=false,locked=false,installPrompt;
 let lastDocumentText='',noteSelection=null,pastePending=false;
@@ -21,20 +24,28 @@ const options=(values,selected)=>Object.entries(values).map(([value,label])=>`<o
 const field=(label,control,hint='')=>`<label class="field">${label}${control}${hint?`<small>${hint}</small>`:''}</label>`;
 const input=(name,value='',extra='')=>`<input name="${name}" value="${esc(value)}" ${extra}>`;
 const empty=text=>`<p class="empty-hint">${text}</p>`;
+const whiteboard=createWhiteboard({getProject:()=>project,change:()=>{ui.closed.delete('whiteboard');change();},persist,backup,showDialog,formShell,field,input,confirmDialog,toast,report});
 
 function toast(message){$('#toast').textContent=message;$('#toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').hidden=true,4500);}
 function notice(message='',error=false){$('#notice').textContent=message;$('#notice').classList.toggle('error',error);$('#notice').hidden=!message;if(message)focusMode.reveal();}
 function report(error){console.error(error);notice(error.message||t('error.generic'),true);const target=$('#form-error');if(target)target.textContent=error.message;}
+window.addEventListener('native-error',event=>report(event.detail));
 function recoverJournal(){try{localStorage.setItem('atrament-recovery',JSON.stringify(project));}catch{ /* IndexedDB remains the primary store; quota errors are reported by persist(). */ }}
 function change(render=true){project.revision++;project.updatedAt=new Date().toISOString();$('#save-status').textContent=t('status.saving');clearTimeout(saveTimer);saveTimer=setTimeout(()=>persist().catch(report),300);if(render)renderSidebar();renderCounts();renderSync();}
 async function persist(){
   clearTimeout(saveTimer);
   const snapshot=clone(project);
-  const operation=writeQueue.catch(()=>{}).then(()=>putState('project',snapshot));writeQueue=operation;
-  try{await operation;persistedRevision=snapshot.revision;persistedId=snapshot.id;saveFailed=false;
+  const operation=writeQueue.catch(()=>{}).then(async()=>{
+    await putState('project',snapshot);
+    try{await projectFolder.save(snapshot);return null;}catch(error){return error;}
+  });writeQueue=operation;
+  try{const folderError=await operation;persistedRevision=snapshot.revision;persistedId=snapshot.id;saveFailed=false;
     if(project.id===snapshot.id && project.revision===snapshot.revision){$('#save-status').textContent=t('status.saved',{time:time()});try{localStorage.removeItem('atrament-recovery');}catch{}}
+    if(folderError)notice(t('folder.failed',{message:folderError.message}),true);
+    return folderError;
   }catch(error){saveFailed=true;recoverJournal();$('#save-status').textContent=t('status.failed');throw new Error(t('storage.failed'));}
 }
+window.atramentFlush=()=>project&&!locked?persist():Promise.resolve();
 async function saveSettings(){await putState('settings',settings);applySettings();renderSync();}
 function applySettings(){applyTextZoom();editor.element.style.fontFamily={serif:'Georgia, "Times New Roman", serif',sans:'Arial, "Segoe UI", sans-serif',mono:'Consolas, monospace'}[settings.font]||'Georgia,serif';editor.setEntities(project.characters,project.places,settings.highlights);$('#highlight-toggle').setAttribute('aria-pressed',String(settings.highlights));$('#highlight-toggle').title=t(settings.highlights?'highlights.disable':'highlights.enable');$('#highlight-state').textContent=settings.highlights?t('highlights.on'):t('highlights.off');applySidebarWidth();focusMode.updateLabels();notesPanel.render();$('#note-add-button').disabled=!project.files[project.activeFile];$('#paste-button').disabled=pastePending||!project.files[project.activeFile];}
 
@@ -48,11 +59,11 @@ function applyTextZoom(){
 async function setTextZoom(value){settings.zoom=value;applyTextZoom();await putState('settings',settings);}
 async function pasteAtCursor(){
   if(!project.files[project.activeFile]||pastePending)return;
-  if(!window.isSecureContext||!navigator.clipboard?.readText){toast(t('clipboard.pasteHint'));return;}
+  if(!isNative&&(!window.isSecureContext||!navigator.clipboard?.readText)){toast(t('clipboard.pasteHint'));return;}
   const source=project,fileId=project.activeFile,range=editor.captureRange(),button=$('#paste-button');
   pastePending=true;button.disabled=true;
   try{
-    const text=await navigator.clipboard.readText();
+    const text=isNative?await nativeRequest('clipboardRead'):await navigator.clipboard.readText();
     if(project!==source||project.activeFile!==fileId){toast(t('clipboard.sceneChanged'));return;}
     if(!text){toast(t('clipboard.empty'));return;}
     if(!editor.insertPlainText(text,range))toast(t('clipboard.pasteHint'));
@@ -109,7 +120,8 @@ function renderSidebar(){
   const places=project.places.filter(p=>matches([p.name,...p.aliases,p.description].join(' '))).map(p=>`<div class="entity-row"><span class="entity-avatar place">⌖</span><button class="row-label" data-action="entity" data-kind="places" data-id="${p.id}">${esc(p.name)}</button></div>`).join('');
   $('#sidebar-content').innerHTML=section('tree',t('section.tree'),project.nodes.filter(n=>n.type==='scene').length,tree(null)||empty(t('empty.tree')))+
     section('files',t('section.files'),Object.keys(project.files).length+2,(files||empty(t('empty.files')))+`<button class="section-action" data-action="import-text">${t('file.import')}</button>`)+
-    section('characters',t('section.characters'),project.characters.length,characters)+section('places',t('section.places'),project.places.length,places||empty(t('empty.places')));
+    section('characters',t('section.characters'),project.characters.length,characters)+section('places',t('section.places'),project.places.length,places||empty(t('empty.places')))+
+    section('whiteboard',t('whiteboard.title'),project.whiteboard.length,whiteboard.render(matches));
 }
 function noteCounter(fileId){const count=(project.notes||[]).filter(note=>note.fileId===fileId).length;return count?`<button class="row-note-count" data-action="notes-for-file" data-id="${fileId}" title="${esc(t('notes.title'))}" aria-label="${esc(t('notes.title'))}: ${count}">▤ ${count}</button>`:'';}
 function currentNode(){return project.nodes.find(n=>n.fileId===project.activeFile);}
@@ -210,6 +222,11 @@ function settingsDialog(){
   $('#setting-destination').onchange=async event=>{settings.destination=event.target.value;try{await saveSettings();}catch(e){report(e);}};
   $('#setting-client').onchange=async event=>{if(settings.clientId!==event.target.value.trim() && drive.connected)drive.disconnect();settings.clientId=event.target.value.trim();try{await saveSettings();}catch(e){report(e);}};
   if(navigator.onLine)drive.loadIdentity().catch(()=>{});
+  if(isNative){
+    const hint=$('#setting-client').closest('label');
+    if(nativePlatform==='android'){hint.hidden=true;$('#drive-user').insertAdjacentHTML('beforebegin',`<p>${t('native.androidOAuth')}</p>`);}
+    else hint.insertAdjacentHTML('afterend',`<button type="button" class="secondary-button" data-action="oauth-config">${t('native.oauthConfig')}</button><p>${t('native.desktopOAuth')}</p>`);
+  }
 }
 async function replaceProject(next){const previous=project,revision=project.revision;await persist();await backup(clone(project));if(project!==previous || project.revision!==revision)throw new Error(t('project.changedDuringDownload'));project=next;persistedId='';persistedRevision=-1;ui.collapsed.clear();renderAll();await persist();$('#dialog').close();notice();}
 async function exportProject(){const entries=projectEntries(project);download(createZip(entries),`${safeName(project.title)}.zip`);toast(t('project.exported'));}
@@ -235,6 +252,16 @@ async function driveProjects(){const projects=await drive.projects();showDialog(
 async function backupsDialog(){const backups=await listBackups();showDialog(t('history.title'),`<p class="dialog-description">${t('history.hint')}</p>${backups.map(b=>`<div class="backup-row"><span>${esc(b.title)}<br><small>${new Date(b.date).toLocaleString(locale())}</small></span><button class="secondary-button" data-action="backup-restore" data-id="${esc(b.id)}">${t('history.restore')}</button></div>`).join('')||empty(t('history.empty'))}`);}
 
 const actions={
+  'oauth-config':async()=>{const config=await nativeRequest('oauthConfigure');if(config){settings.clientId=config.clientId;await saveSettings();settingsDialog();}},
+  ...whiteboard.actions,
+  'folder-choose':async()=>{
+    const source=project;
+    try{
+      await projectFolder.choose(source);
+      if(project!==source)throw new Error(t('whiteboard.projectChanged'));
+      const error=await persist();if(error)throw new Error(t('folder.failed',{message:error.message}));toast(t('folder.saved'));
+    }catch(error){if(error.name!=='AbortError')throw error;}
+  },
   'sidebar':async()=>{if($('#app').classList.contains('focus-mode'))await focusMode.exit();$('#app').classList.toggle('sidebar-open');},
   'section':el=>{ui.closed.has(el.dataset.key)?ui.closed.delete(el.dataset.key):ui.closed.add(el.dataset.key);renderSidebar();},
   'collapse':el=>{ui.collapsed.has(el.dataset.id)?ui.collapsed.delete(el.dataset.id):ui.collapsed.add(el.dataset.id);renderSidebar();},
@@ -321,13 +348,14 @@ window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();ins
 async function start(){
   try{
     const [saved,preferences]=await Promise.all([getState('project'),getState('settings')]);if(preferences)settings={...settings,...preferences};setLanguage(settings.language);settings.language=getLanguage();applyTranslations();
-    project=saved||newProject('Zanim obudzi się miasto',true);project.notes??=[];
+    project=saved||newProject('Zanim obudzi się miasto',true);project.notes??=[];project.whiteboard??=[];
     try{const journal=JSON.parse(localStorage.getItem('atrament-recovery')||'null');if(journal&&journal.id===project.id&&journal.revision>project.revision){const recovered=validateProject(journal);recovered.drive=journal.drive;project=recovered;notice(t('recovery.done'));}}catch{notice(t('recovery.failed'),true);}
     renderAll();await persist();if(saved)await backup(clone(project));
     $('#app').setAttribute('aria-busy','false');
     let lastBackup=project.revision;
     setInterval(async()=>{if(project.revision!==lastBackup&&!locked){try{await backup(clone(project));lastBackup=project.revision;}catch(error){report(error);}}},300000);
-    if('serviceWorker' in navigator && window.isSecureContext){try{const registration=await navigator.serviceWorker.register('/sw.js');watchUpdates(registration);}catch(error){notice(t('offline.failed'),true);}}
+    if(isNative){$('#install-button').hidden=true;}
+    else if('serviceWorker' in navigator && window.isSecureContext){try{const registration=await navigator.serviceWorker.register('/sw.js');watchUpdates(registration);}catch(error){notice(t('offline.failed'),true);}}
     else notice(t('offline.insecure'));
     if(navigator.storage?.persist)navigator.storage.persist().catch(()=>{});
   }catch(error){$('#app').setAttribute('aria-busy','false');notice(t('storage.openFailed')+error.message,true);editor.element.contentEditable='false';}

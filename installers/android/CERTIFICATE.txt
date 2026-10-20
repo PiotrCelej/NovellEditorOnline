@@ -1,0 +1,17 @@
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): true
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+Signer #1 certificate DN: CN=Atrament, O=Atrament
+Signer #1 certificate SHA-256 digest: 8df13fddf5757cec406193ca457874ab1cc524b27a5cd6451b329646b111115c
+Signer #1 certificate SHA-1 digest: 5ff0bb69ddf048527f981f9124f25cca3e8a93bb
+Signer #1 certificate MD5 digest: c1f309347fba6ef67a9ec192020ed349
+Signer #1 key algorithm: RSA
+Signer #1 key size (bits): 3072
+Signer #1 public key SHA-256 digest: fb81e9953f19e41ca9db3d388ae1098df36115face73454aae28d15cc0a2201a
+Signer #1 public key SHA-1 digest: c1a45abd5de0b837b0b50a75fae8ac69ea254829
+Signer #1 public key MD5 digest: fc22fb3db98b1ebaeead2518ffe0da19

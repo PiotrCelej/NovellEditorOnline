@@ -5,3 +5,16 @@ __pycache__/
 *.pem
 *.key
 *.crt
+.build-tools/
+.build-work/
+installers/windows/*.zip
+installers/windows/payload/
+installers/linux/*.deb
+installers/linux/*.tar.gz
+installers/android/*.apk
+installers/android/*.idsig
+native/android/.gradle/
+native/android/build/
+native/android/app/build/
+native/android/local.properties
+native/android/app/src/main/assets/web/

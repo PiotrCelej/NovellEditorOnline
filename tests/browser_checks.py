@@ -12,6 +12,8 @@ from generate_icons import launch
 from interface_scenarios import run_interface_checks
 from notes_checks import run_notes_checks
 from zoom_paste_checks import run_zoom_paste_checks
+from whiteboard_checks import run_whiteboard_checks
+from native_bridge_checks import run_native_bridge_checks
 from playwright.sync_api import sync_playwright
 
 
@@ -241,6 +243,8 @@ def main():
             print('PASS note model, anchors and archive compatibility:', page.evaluate((ROOT / 'tests/notes_scenarios.js').read_text(encoding='utf-8')))
             run_notes_checks(page, context, artifacts)
             run_zoom_paste_checks(page, artifacts)
+            run_whiteboard_checks(page, context, artifacts)
+            run_native_bridge_checks(browser, url, artifacts)
             # A long project must scroll inside the sidebar, independently of the scene.
             page.evaluate('''async () => {
                 const {getState}=await import('/static/storage.js');

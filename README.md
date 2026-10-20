@@ -1,6 +1,24 @@
 # Atrament — pracownia opowieści
 
-Responsywna aplikacja do pisania powieści i opowiadań. Interfejs jest dostępny po polsku (domyślnie) i angielsku. Treść projektu pozostaje w języku autora. Aplikacja została napisana od nowa, bez zależności uruchomieniowych i bez zewnętrznych fontów lub bibliotek edytora.
+Responsywna aplikacja do pisania powieści i opowiadań. Interfejs jest dostępny po polsku (domyślnie) i angielsku. Treść projektu pozostaje w języku autora. Wspólny edytor nie wymaga zewnętrznych fontów ani bibliotek edytora. Gotowe wersje stand-alone zapisują pliki przez system operacyjny; dotychczasowa wersja przeglądarkowa pozostaje dostępna.
+
+## Gotowe aplikacje stand-alone
+
+Trzy osobne katalogi zawierają pliki instalacyjne, skrypty oraz instrukcje:
+
+| System | Pakiet | Instalacja i konfiguracja |
+|---|---|---|
+| Windows 10/11 x64 | `installers/windows/Atrament-Windows-x64.zip` | [Instrukcja Windows](installers/windows/README.md), `install.cmd` / `install.ps1` |
+| Linux x86_64, Ubuntu 22.04+ / Debian 12+ | `installers/linux/atrament_1.0.0_amd64.deb` | [Instrukcja Linux](installers/linux/README.md), `sh install.sh` |
+| Android 8.0+, tablet 600 dp+ | `installers/android/Atrament-Android-tablet.apk` | [Instrukcja Android](installers/android/README.md), instalacja APK lub skrypt ADB |
+
+Wersje komputerowe zawierają Electron/Chromium oraz Node.js i nie wymagają Pythona, serwera ani zewnętrznej przeglądarki do edycji. Android używa systemowego WebView i natywnych interfejsów plików. Na wszystkich platformach sceny, notatki i załączniki zapisują się jako osobne pliki bez przeglądarkowego File System Access API. Domyślny folder jest tworzony automatycznie; własny wybierzesz przez **Folder projektu…**. Układ Androida jest przeznaczony dla tabletów.
+
+Synchronizacja Google Drive pozostaje dostępna. Desktop używa klienta OAuth **Desktop app**, systemowej przeglądarki i PKCE; Android — klienta **Android** z odciskiem certyfikatu oraz natywnego okna Google. Konfiguracja klientów Web, Desktop i Android powinna należeć do tego samego projektu Google Cloud. Szczegóły są w instrukcjach każdej platformy. Tokenów sesji nie zapisujemy w projekcie.
+
+Wcześniejsze dane z przeglądarki przenieś przez **Eksportuj ZIP**, a potem **Importuj projekt** w nowej aplikacji. Instalator nie przenosi ich automatycznie. Przed odinstalowaniem Androida wyeksportuj ZIP lub zapisz projekt we współdzielonym folderze/Drive, ponieważ Android usuwa prywatne dane odinstalowywanej aplikacji.
+
+[Budowanie i architektura aplikacji natywnych](native/README.md). Binarne pakiety są generowane lokalnie i ignorowane w Git. Sumy kontrolne są w `SHA256SUMS.txt` w każdym katalogu instalacyjnym, a zakres sprawdzeń opisuje `installers/BUILD-REPORT.json`.
 
 ## Uruchomienie na Windowsie i Linuksie
 
@@ -65,6 +83,34 @@ Notatki są przypisane do identyfikatora pliku sceny. Zmiana nazwy pliku albo pr
 
 Notatki zapisują się automatycznie lokalnie i są uwzględniane w historii, eksporcie/importowaniu ZIP oraz synchronizacji Google Drive. Archiwum zawiera dodatkowy plik **`notatki.txt`** z tekstami notatek, identyfikatorami scen i opisami powiązań (tekstowy JSON). Starsze projekty i archiwa bez tego pliku otwierają się z pustą listą notatek.
 
+## Whiteboard — notatki ogólne i załączniki
+
+Sekcja **Whiteboard** pod **Miejscami** przechowuje materiały do całego projektu, niezależne od scen, bohaterów i miejsc.
+
+- **+** tworzy notatkę z tytułem i tekstem. Kliknięcie notatki otwiera edycję; zapis tworzy osobny plik UTF-8 `.txt`. Można ją również pobrać lub usunąć.
+- **Dołącz pliki…** pozwala dodać kilka plików w dowolnym formacie, np. PDF, obrazy, dokumenty, nagrania lub archiwa. Aplikacja zachowuje oryginalne bajty. Kliknięcie załącznika otwiera jego kartę z pobieraniem i usuwaniem; plik otwierasz we właściwej aplikacji na urządzeniu.
+- Wyszukiwanie w lewym panelu obejmuje tytuły i teksty notatek oraz nazwy załączników. Powtarzające się nazwy otrzymują kolejny numer, bez nadpisywania wcześniejszych materiałów.
+- Whiteboard jest częścią zapisu lokalnego, historii kopii, eksportu/importu ZIP i wersji synchronizowanych z Google Drive. Łączny rozmiar eksportowanego projektu jest ograniczony do 100 MB. Starsze projekty otwierają się z pustym Whiteboard.
+
+**Folder projektu…** w tej sekcji pozwala zapisywać rzeczywiste pliki na dysku w Chrome i Edge przez HTTPS lub localhost. Wskaż katalog nadrzędny i zezwól na zapis: aplikacja utworzy w nim podfolder `Atrament-<tytuł>-<identyfikator>`, a następnie będzie automatycznie zapisywać tam kolejne zmiany. Uprawnienie jest zapamiętywane dla projektu na tym urządzeniu; po ponownym uruchomieniu przeglądarka może poprosić o ponowny wybór folderu. Błąd dostępu do dysku jest zgłaszany, a kopia w przeglądarce zostaje zachowana. Importowany projekt nie dziedziczy dostępu do folderu wcześniejszego projektu. Zapis do folderu nie usuwa wcześniej zapisanych plików, także po zmianie nazwy lub usunięciu materiału z projektu.
+
+Folder na dysku i eksport ZIP mają tę samą strukturę:
+
+```text
+projekt.json
+bohaterowie.txt
+miejsca.txt
+notatki.txt
+teksty/
+  pierwsza-scena.txt
+whiteboard/
+  Plan research.txt
+  mapa.pdf
+  inspiracja.png
+```
+
+Bez wyboru folderu dane są przechowywane w przeglądarce. W przeglądarkach bez obsługi wyboru folderu użyj **Eksportuj ZIP**, aby zapisać komplet materiałów razem na dysku. Sam katalog nie jest automatycznie wczytywany po zewnętrznej edycji plików; do przenoszenia projektu między urządzeniami służą ZIP lub Google Drive.
+
 ## Pliki tłumaczeń
 
 Każdy język ma własny moduł o nazwie odpowiadającej kodowi języka:
@@ -81,7 +127,7 @@ Nazwy technicznych plików projektu (`projekt.json`, `bohaterowie.txt`, `miejsca
 
 ## Zapis, eksport i kopie
 
-Zmiany zapisują się automatycznie lokalnie w **IndexedDB przeglądarki**. Nie oznacza to automatycznego zapisu do katalogu Windows/Linux. **Pobierz .txt** zapisuje bieżący tekst jako fizyczny plik. **Eksportuj ZIP** zapisuje całą powieść:
+Zmiany zapisują się automatycznie lokalnie w **IndexedDB przeglądarki**. Zapis do katalogu Windows/Linux wymaga wcześniejszego wyboru **Folderu projektu** w sekcji Whiteboard. **Pobierz .txt** zapisuje bieżący tekst jako fizyczny plik. **Eksportuj ZIP** zapisuje całą powieść, wraz z Whiteboard:
 
 ```text
 projekt.json          # tytuł, drzewo, kolejność, powiązania scen i plików
