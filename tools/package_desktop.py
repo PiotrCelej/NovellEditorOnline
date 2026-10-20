@@ -13,7 +13,7 @@ import zipfile
 ROOT=Path(__file__).resolve().parents[1]
 TOOLS=ROOT/'.build-tools'
 WORK=ROOT/'.build-work'
-VERSION='1.0.0'
+VERSION='1.0.1'
 
 
 def sources():

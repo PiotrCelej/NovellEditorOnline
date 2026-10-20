@@ -46,7 +46,13 @@ app.whenReady().then(async()=>{
   window.webContents.session.setPermissionRequestHandler((_contents,permission,callback)=>callback(['clipboard-read','clipboard-sanitized-write','fullscreen'].includes(permission)));
   ipcMain.handle('atrament:request',async(event,method,payload={})=>{
     if(!trusted(event))throw Error('Untrusted native request');
-    if(['getState','putState','backup','listBackups','saveProject'].includes(method))return store.dispatch(method,payload);
+    if(['getState','putState','backup','listBackups','saveProject','projectsLocation'].includes(method))return store.dispatch(method,payload);
+    if(method==='chooseProjectsRoot'){
+      const location=await store.dispatch('projectsLocation',{});
+      const result=await dialog.showOpenDialog(window,{title:payload.title||'Projects location',defaultPath:location.path,properties:['openDirectory','createDirectory']});
+      if(result.canceled)return null;
+      return store.dispatch('setProjectsRoot',{folder:result.filePaths[0]});
+    }
     if(method==='clipboardRead')return clipboard.readText();
     if(method==='chooseFolder'){
       const result=await dialog.showOpenDialog(window,{properties:['openDirectory','createDirectory']});

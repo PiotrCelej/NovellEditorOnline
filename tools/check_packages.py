@@ -23,7 +23,7 @@ def ar_members(file):
 def main():
     files={
         'windows':ROOT/'installers/windows/Atrament-Windows-x64.zip',
-        'linux':ROOT/'installers/linux/atrament_1.0.0_amd64.deb',
+        'linux':ROOT/'installers/linux/atrament_1.0.1_amd64.deb',
         'android':ROOT/'installers/android/Atrament-Android-tablet.apk',
     }
     results=[]

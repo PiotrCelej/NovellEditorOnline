@@ -6,6 +6,8 @@ Wspólny interfejs i model danych pozostają w `static/` oraz `templates/`. `sta
 - `android/`: natywna Activity Java, lokalne zasoby HTTPS w WebView, prywatny magazyn i natywny Storage Access Framework. Google Drive korzysta z Google Identity Services AuthorizationClient, nie z osadzonej strony logowania.
 - `../installers/windows`, `../installers/linux`, `../installers/android`: gotowe paczki, skrypty oraz instrukcje dla użytkownika.
 
+Desktop 1.0.1 dodaje wspólną lokalizację projektów w ustawieniach. `NativeStore` zapisuje ją atomowo jako `$projectsRoot` w prywatnym `folders.json`. Zmiana jest wykonywana w kolejce zapisu, po skopiowaniu wszystkich rozpoznanych katalogów projektów, również indywidualnie przypisanych. Oryginały są zachowywane; konflikty nazw, dowiązania symboliczne i katalog docelowy wewnątrz projektu przerywają zmianę. Poprzednia lokalizacja pozostaje aktywna po błędzie. Backend sam otrzymuje ścieżkę z systemowego okna wyboru; renderer nie może przekazać dowolnej ścieżki do operacji migracji. Po zmianie wszystkie projekty używają wspólnego katalogu, z możliwością późniejszego indywidualnego wyboru dla konkretnego projektu. Android pozostaje w wersji 1.0.0.
+
 ## Budowanie na Windows
 
 Potrzebny Python 3.10+ i internet do pobrania oficjalnych środowisk. Z katalogu repozytorium:

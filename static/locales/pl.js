@@ -332,5 +332,12 @@ export default {
   "folder.failed": "Zapisano kopię lokalną, ale zapis do folderu projektu nie powiódł się: {message}",
   "native.oauthConfig": "Wczytaj konfigurację Google OAuth…",
   "native.desktopOAuth": "Wersja komputerowa wymaga klienta OAuth typu Desktop app. Wczytaj jego plik JSON z Google Cloud. Logowanie otworzy się w systemowej przeglądarce.",
-  "native.androidOAuth": "Logowanie otworzy natywne okno Google. W Google Cloud zarejestruj klienta Android dla pakietu pl.atrament.editor i odcisku SHA-1 certyfikatu aplikacji (plik CERTIFICATE.txt w instalatorze)."
+  "native.androidOAuth": "Logowanie otworzy natywne okno Google. W Google Cloud zarejestruj klienta Android dla pakietu pl.atrament.editor i odcisku SHA-1 certyfikatu aplikacji (plik CERTIFICATE.txt w instalatorze).",
+  "projectsRoot.title": "Lokalizacja projektów",
+  "projectsRoot.current": "Katalog z projektami",
+  "projectsRoot.loading": "Odczytywanie lokalizacji…",
+  "projectsRoot.description": "Wybierz wspólny katalog dla projektów. Dotychczasowe katalogi projektów, także zapisane osobno, zostaną skopiowane do nowej lokalizacji. Oryginały pozostaną na dysku. Istniejące katalogi w miejscu docelowym nie będą nadpisywane. Ustawienie dotyczy tego komputera.",
+  "projectsRoot.choose": "Wybierz katalog…",
+  "projectsRoot.saved": "Zmieniono lokalizację projektów. Skopiowane katalogi: {count}.",
+  "projectsRoot.failed": "Nie udało się zmienić lokalizacji projektów: {message}"
 };

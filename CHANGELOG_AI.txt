@@ -1,0 +1,173 @@
+ATRAMENT — OPIS ZMIAN I KONTEKST DLA AGENTA AI
+Aktualizacja: 2026-10-20
+Kodowanie: UTF-8
+Wersje: Windows/Linux 1.0.1; Android 1.0.0; cache PWA atrament-shell-v8.
+
+2026-10-20 — DESKTOP 1.0.1: WSPÓLNA LOKALIZACJA PROJEKTÓW
+
+Cel:
+Użytkownik może wybrać katalog na dysku Windows/Linux, w którym będą
+przechowywane podkatalogi projektów. Opcja nie jest dodawana do Androida.
+
+Zachowanie:
+- Ustawienia -> Lokalizacja projektów -> Wybierz katalog…
+- Ustawienia pokazują bieżącą ścieżkę. Wybór jest zapamiętywany na komputerze.
+- Nowa lokalizacja obejmuje kolejne zapisy i nowe projekty.
+- Zmiana kopiuje rozpoznane katalogi projektów, również te znajdujące się
+  w wcześniej ustawionych indywidualnych lokalizacjach. Oryginały pozostają.
+- Istniejące katalogi docelowe o tych samych identyfikatorach nie są
+  nadpisywane. Cel wewnątrz katalogu projektu i dowiązania symboliczne
+  w kopiowanym projekcie powodują przerwanie operacji.
+- Po błędzie dotychczasowa lokalizacja pozostaje aktywna. Anulowanie okna
+  wyboru nie zmienia ustawienia.
+- Po zmianie wspólnej lokalizacji dotychczasowe indywidualne przypisania
+  są usuwane z konfiguracji. Późniejszy wybór Folder projektu… ponownie
+  umożliwia ustawienie wyjątku dla konkretnego projektu.
+- Ustawienia, historia i główny stan aplikacji pozostają w prywatnym
+  katalogu danych aplikacji. Zmiana dotyczy katalogów z plikami projektów.
+
+Implementacja:
+- native/desktop/native-store.cjs:
+  projectsLocation(), projectDirectories(), setProjectsRoot().
+- Wybrany katalog jest zapisany jako $projectsRoot w prywatnym folders.json.
+  Nie jest eksportowany do projektu ani synchronizowany przez Drive.
+- saveProject() wybiera kolejno: indywidualne przypisanie projektu,
+  wspólny $projectsRoot, domyślny katalog Dokumenty/Atrament/Projects.
+- Kopiowanie odbywa się w kolejce operacji natywnych. Pliki trafiają najpierw
+  do własnego katalogu tymczasowego .atrament-migrate-<UUID>.
+- Konfiguracja jest zmieniana atomowo dopiero po skopiowaniu i opublikowaniu
+  wszystkich katalogów projektów. Nie są usuwane katalogi źródłowe.
+- Jeśli błąd wystąpi podczas publikowania katalogów lub zapisu konfiguracji,
+  część kopii może już znajdować się w miejscu docelowym. Oryginały i stare
+  ustawienie zostają zachowane; ponowny wybór tej lokalizacji może zgłosić
+  konflikt. Nie usuwaj takich kopii automatycznie.
+- native/desktop/main.cjs udostępnia przez IPC projectsLocation oraz
+  chooseProjectsRoot. Docelowa ścieżka pochodzi z natywnego okna wyboru.
+  Renderer nie ma bezpośredniego dostępu do setProjectsRoot z dowolną ścieżką.
+- static/app.js dodaje sekcję ustawień tylko w natywnych wersjach desktop.
+  Przed zmianą lokalizacji zapisuje bieżącą pracę.
+- Dodano komunikaty PL/EN i styl wyświetlania długiej ścieżki.
+- Zwiększono wersję cache PWA do v8, aby wczytać spójne pliki interfejsu.
+- Pakiety Windows i Linux, skrypty instalacyjne i instrukcje mają wersję
+  1.0.1. Android pozostaje w wersji 1.0.0.
+- tools/test_desktop.py drukuje raport JSON z bezpiecznym kodowaniem także
+  dla ścieżek zawierających polskie znaki i emoji w konsoli Windows.
+
+Sprawdzenia wykonane dla tej zmiany:
+- Wszystkie 4 testy unittest: PASS.
+- Pełny zestaw tests/browser_checks.py: PASS.
+- Natywny test Windows tools/test_desktop.py: PASS. Sprawdza interfejs,
+  anulowanie wyboru, kopiowanie plików tekstowych i binarnych, projekty
+  z indywidualnych lokalizacji, zachowanie oryginałów, odczyt konfiguracji
+  przez nową instancję hosta, zapis przyszłych projektów oraz błędy migracji.
+- Test mostu Android potwierdza brak nowego przycisku w tej wersji.
+- Przebudowano Windows ZIP i Linux DEB; tools/check_packages.py: PASS.
+- Zaktualizowano SHA256SUMS.txt i installers/BUILD-REPORT.json.
+- Nie wykonano testu uruchomienia na docelowym Linuxie.
+
+2026-10-20 — WCZEŚNIEJSZE ZMIANY: WHITEBOARD I APLIKACJE STAND-ALONE
+Commit bazowy: f9c6a5a (Add Whiteboard and standalone Windows, Linux and Android apps).
+
+Whiteboard:
+- Sekcja pod Miejscami zawiera ogólne notatki i załączniki bez powiązań
+  ze scenami, bohaterami ani miejscami.
+- Każda notatka jest osobnym plikiem UTF-8 .txt w whiteboard/.
+- Załączniki zachowują oryginalne bajty i dowolny format. Powtarzające się
+  nazwy otrzymują numer; nazwy są dostosowywane do bezpiecznych ścieżek.
+- Model przechowuje je w project.whiteboard. Treści notatek i dane binarne
+  nie są osadzane w eksportowanym projekt.json, lecz w osobnych plikach.
+- Archiwum ZIP i Drive obsługują pliki binarne. Dane załączników w lokalnym
+  stanie projektu są reprezentowane przez Base64.
+- Zapis lokalny, historia, ZIP i Drive uwzględniają Whiteboard.
+  Starsze projekty otwierają się z pustą kolekcją. Limit projektu: 100 MB.
+
+Stand-alone:
+- native/desktop: Electron z własnym Chromium i Node.js; Windows x64 oraz
+  Linux amd64. Zewnętrzna przeglądarka i Python nie są potrzebne do edycji.
+- Renderer ma contextIsolation i sandbox, bez dostępu do Node. Natywne
+  operacje przechodzą przez ograniczone IPC oraz preload.cjs.
+- native/android: Activity Java i lokalne zasoby HTTPS w systemowym WebView.
+  Android 8.0+, tablety od 600 dp. Native Storage Access Framework obsługuje
+  wybór współdzielonego folderu, import i eksport.
+- static/native.js wykrywa hosta. storage.js, project-folder.js, archive.js
+  oraz drive.js korzystają z natywnego transportu tam, gdzie jest dostępny.
+- Domyślny katalog projektów desktop: systemowe Dokumenty/Atrament/Projects.
+- Android domyślnie zapisuje osobne pliki w katalogu aplikacji w Documents.
+  Odinstalowanie usuwa prywatne dane; ZIP, Drive i współdzielony folder
+  służą do przechowywania kopii poza tym magazynem.
+- Wersja przeglądarkowa nadal działa. Jej magazyn nie jest automatycznie
+  przenoszony do aplikacji natywnej; migracja użytkownika odbywa się przez ZIP.
+
+Google Drive:
+- Zachowano protokół niezmiennych wersji, znaczniki kompletności i konflikty.
+- Desktop: klient OAuth typu Desktop app, konfiguracja JSON, systemowa
+  przeglądarka, PKCE, losowy state i chwilowy callback na 127.0.0.1.
+- Android: klient Android dla pl.atrament.editor i SHA-1 certyfikatu;
+  natywne Google Identity Services AuthorizationClient poza WebView.
+- Klienci Web/Desktop/Android powinny należeć do tego samego projektu Cloud.
+- Tokeny sesji pozostają w pamięci, nie w projektach ani na dysku aplikacji.
+- Testy REST i callbacku są symulowane. Prawdziwe logowanie wymaga
+  konfiguracji użytkownika, jego konta i zgody Google; nie było testowane.
+
+MAPA PLIKÓW DLA KOLEJNYCH ZMIAN
+
+static/app.js                  stan interfejsu, dialogi, zapis, akcje
+static/model.js                model, walidacja, lista plików projektu
+static/editor.js               contenteditable, Markdown i podświetlanie
+static/notes.js                notatki scen i powiązania z fragmentami
+static/whiteboard.js           ogólne notatki i załączniki
+static/storage.js              IndexedDB lub natywny magazyn
+static/project-folder.js       zapis osobnych plików projektu
+static/native.js               most desktop/Android
+static/archive.js              ZIP i pobieranie plików
+static/drive.js                REST Drive i synchronizacja wersji
+static/locales/pl.js, en.js     zgodne słowniki PL/EN
+static/sw.js                   komplet zasobów offline i wersja cache PWA
+native/desktop/                host Electron, pliki, OAuth, test natywny
+native/android/                źródła Android i konfiguracja Gradle
+tools/                         budowanie, pakowanie i weryfikacja
+installers/windows/            ZIP, install.cmd/ps1, instrukcja, SHA-256
+installers/linux/              DEB, install.sh, instrukcja, SHA-256
+installers/android/            APK, skrypty ADB, instrukcja, certyfikat
+
+ODTWARZANIE I WERYFIKACJA
+
+Podstawowe testy z katalogu repozytorium na Windows:
+  .\.venv\Scripts\python.exe -m unittest discover -s tests -v
+  .\.venv\Scripts\python.exe -u tests/browser_checks.py
+
+Budowanie i kontrola pakietów komputerowych po zmianie źródeł:
+  python tools/package_desktop.py
+  python tools/test_desktop.py
+  python tools/check_packages.py
+
+Pierwsze pobranie narzędzi i budowanie Androida:
+  python tools/bootstrap_standalone.py
+  python tools/setup_android.py
+  python tools/build_android.py
+
+Toolchain: Electron według .build-tools/versions.json; przy przygotowaniu
+tych pakietów 44.9.1. Android SDK 35, AGP 8.9.1, Gradle 8.14.3, JDK 21.
+setup_android.py akceptuje standardowe licencje pobieranych narzędzi SDK.
+build_android.py zawiera obejście błędu publikowania ukończonych transformacji
+Gradle na Windows, ograniczone do własnego katalogu cache.
+
+Pakiety binarne, .venv, .build-tools, .build-work i .test-artifacts są
+ignorowane w Git. Repozytorium zawiera źródła, skrypty, instrukcje, publiczny
+certyfikat Androida, sumy kontrolne i raport pakietów, ale nie same instalatory.
+Push kodu nie publikuje plików ZIP/DEB/APK jako GitHub Release.
+
+Klucz Androida .build-tools/android-signing.p12 i jego plik hasła są prywatne.
+Nie dodawaj ich do repozytorium ani instalatorów. Zachowaj ten sam klucz przy
+aktualizacji APK. Publiczne odciski są w installers/android/CERTIFICATE.txt.
+
+Przy zmianie interfejsu zwiększ wersję CACHE w static/sw.js; utrzymuj zgodne
+klucze i parametry tłumaczeń PL/EN. Zmiana źródeł nie zmienia już zbudowanych
+pakietów — trzeba je przebudować. Skrypty .sh muszą zachować LF zgodnie
+z .gitattributes. Nie usuwaj ani nie nadpisuj projektów użytkownika podczas
+testów; testy używają własnych katalogów w .test-artifacts.
+
+Zakres ostatnich sprawdzeń: Windows uruchomiony w izolowanym profilu;
+Linux zweryfikowany strukturalnie jako DEB/ELF; Android skompilowany
+i sprawdzony pod kątem podpisu, z symulowanym testem mostu i układu tabletu.
+Brak testu rzeczywistego tabletu i rzeczywistego konta Google.

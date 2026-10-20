@@ -8,11 +8,11 @@
   "artifacts": {
     "windows": {
       "file": "installers\\windows\\Atrament-Windows-x64.zip",
-      "bytes": 167209870
+      "bytes": 167212838
     },
     "linux": {
-      "file": "installers\\linux\\atrament_1.0.0_amd64.deb",
-      "bytes": 128537378
+      "file": "installers\\linux\\atrament_1.0.1_amd64.deb",
+      "bytes": 128540546
     },
     "android": {
       "file": "installers\\android\\Atrament-Android-tablet.apk",

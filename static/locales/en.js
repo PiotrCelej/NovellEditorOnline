@@ -332,5 +332,12 @@ export default {
   "folder.failed": "A local copy was saved, but could not save to the project folder: {message}",
   "native.oauthConfig": "Load Google OAuth configuration…",
   "native.desktopOAuth": "The desktop edition needs a Desktop app OAuth client. Load its JSON file from Google Cloud. Sign-in opens in your system browser.",
-  "native.androidOAuth": "Sign-in opens Google's native authorization screen. Register an Android OAuth client in Google Cloud for package pl.atrament.editor and the signing certificate SHA-1 fingerprint (CERTIFICATE.txt in the installer folder)."
+  "native.androidOAuth": "Sign-in opens Google's native authorization screen. Register an Android OAuth client in Google Cloud for package pl.atrament.editor and the signing certificate SHA-1 fingerprint (CERTIFICATE.txt in the installer folder).",
+  "projectsRoot.title": "Projects location",
+  "projectsRoot.current": "Projects directory",
+  "projectsRoot.loading": "Reading location…",
+  "projectsRoot.description": "Choose a shared directory for projects. Existing project directories, including individually located projects, will be copied to the new location. Originals stay on disk. Existing directories at the destination will not be overwritten. This setting applies to this computer.",
+  "projectsRoot.choose": "Choose directory…",
+  "projectsRoot.saved": "Projects location changed. Directories copied: {count}.",
+  "projectsRoot.failed": "Could not change the projects location: {message}"
 };

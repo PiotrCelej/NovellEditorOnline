@@ -225,7 +225,12 @@ function settingsDialog(){
   if(isNative){
     const hint=$('#setting-client').closest('label');
     if(nativePlatform==='android'){hint.hidden=true;$('#drive-user').insertAdjacentHTML('beforebegin',`<p>${t('native.androidOAuth')}</p>`);}
-    else hint.insertAdjacentHTML('afterend',`<button type="button" class="secondary-button" data-action="oauth-config">${t('native.oauthConfig')}</button><p>${t('native.desktopOAuth')}</p>`);
+    else{
+      hint.insertAdjacentHTML('afterend',`<button type="button" class="secondary-button" data-action="oauth-config">${t('native.oauthConfig')}</button><p>${t('native.desktopOAuth')}</p>`);
+      $('#dialog-body').insertAdjacentHTML('afterbegin',`<section class="settings-section"><h3>${t('projectsRoot.title')}</h3><p>${t('projectsRoot.description')}</p>${field(t('projectsRoot.current'),`<output id="projects-root-path" class="storage-path">${t('projectsRoot.loading')}</output>`)}<button type="button" class="secondary-button" data-action="projects-root-choose">${t('projectsRoot.choose')}</button></section>`);
+      const target=$('#projects-root-path');
+      nativeRequest('projectsLocation').then(location=>{if(target.isConnected)target.textContent=location.path;}).catch(error=>{if(target.isConnected){target.textContent=t('error.generic');report(error);}});
+    }
   }
 }
 async function replaceProject(next){const previous=project,revision=project.revision;await persist();await backup(clone(project));if(project!==previous || project.revision!==revision)throw new Error(t('project.changedDuringDownload'));project=next;persistedId='';persistedRevision=-1;ui.collapsed.clear();renderAll();await persist();$('#dialog').close();notice();}
@@ -252,6 +257,15 @@ async function driveProjects(){const projects=await drive.projects();showDialog(
 async function backupsDialog(){const backups=await listBackups();showDialog(t('history.title'),`<p class="dialog-description">${t('history.hint')}</p>${backups.map(b=>`<div class="backup-row"><span>${esc(b.title)}<br><small>${new Date(b.date).toLocaleString(locale())}</small></span><button class="secondary-button" data-action="backup-restore" data-id="${esc(b.id)}">${t('history.restore')}</button></div>`).join('')||empty(t('history.empty'))}`);}
 
 const actions={
+  'projects-root-choose':async button=>{
+    button.disabled=true;
+    try{
+      const error=await persist();if(error)throw error;
+      const location=await nativeRequest('chooseProjectsRoot',{title:t('projectsRoot.title')});
+      if(location){const target=$('#projects-root-path');if(target)target.textContent=location.path;toast(t('projectsRoot.saved',{count:location.copied}));}
+    }catch(error){throw new Error(t('projectsRoot.failed',{message:error.message}));}
+    finally{if(button.isConnected)button.disabled=false;}
+  },
   'oauth-config':async()=>{const config=await nativeRequest('oauthConfigure');if(config){settings.clientId=config.clientId;await saveSettings();settingsDialog();}},
   ...whiteboard.actions,
   'folder-choose':async()=>{

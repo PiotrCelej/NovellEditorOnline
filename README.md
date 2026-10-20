@@ -9,10 +9,12 @@ Trzy osobne katalogi zawierają pliki instalacyjne, skrypty oraz instrukcje:
 | System | Pakiet | Instalacja i konfiguracja |
 |---|---|---|
 | Windows 10/11 x64 | `installers/windows/Atrament-Windows-x64.zip` | [Instrukcja Windows](installers/windows/README.md), `install.cmd` / `install.ps1` |
-| Linux x86_64, Ubuntu 22.04+ / Debian 12+ | `installers/linux/atrament_1.0.0_amd64.deb` | [Instrukcja Linux](installers/linux/README.md), `sh install.sh` |
+| Linux x86_64, Ubuntu 22.04+ / Debian 12+ | `installers/linux/atrament_1.0.1_amd64.deb` | [Instrukcja Linux](installers/linux/README.md), `sh install.sh` |
 | Android 8.0+, tablet 600 dp+ | `installers/android/Atrament-Android-tablet.apk` | [Instrukcja Android](installers/android/README.md), instalacja APK lub skrypt ADB |
 
 Wersje komputerowe zawierają Electron/Chromium oraz Node.js i nie wymagają Pythona, serwera ani zewnętrznej przeglądarki do edycji. Android używa systemowego WebView i natywnych interfejsów plików. Na wszystkich platformach sceny, notatki i załączniki zapisują się jako osobne pliki bez przeglądarkowego File System Access API. Domyślny folder jest tworzony automatycznie; własny wybierzesz przez **Folder projektu…**. Układ Androida jest przeznaczony dla tabletów.
+
+Na Windows i Linux wspólny katalog dla wszystkich projektów zmienisz w **Ustawienia → Lokalizacja projektów → Wybierz katalog…**. Istniejące katalogi są kopiowane, oryginały pozostają na dysku, a nowa lokalizacja jest zapamiętywana i obejmuje także przyszłe projekty. Pliki istniejące w miejscu docelowym nie są nadpisywane. Ta opcja nie dotyczy Androida.
 
 Synchronizacja Google Drive pozostaje dostępna. Desktop używa klienta OAuth **Desktop app**, systemowej przeglądarki i PKCE; Android — klienta **Android** z odciskiem certyfikatu oraz natywnego okna Google. Konfiguracja klientów Web, Desktop i Android powinna należeć do tego samego projektu Google Cloud. Szczegóły są w instrukcjach każdej platformy. Tokenów sesji nie zapisujemy w projekcie.
 

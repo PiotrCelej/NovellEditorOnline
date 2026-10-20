@@ -21,6 +21,67 @@ class NativeStore{
     await atomic(path.join(this.dataRoot,'backups.json'),JSON.stringify(rows.slice(0,20)));return true;
   }
   async listBackups(){return this.read(path.join(this.dataRoot,'backups.json'),[]);}
+  async projectsLocation(){
+    const bindings=await this.read(path.join(this.dataRoot,'folders.json'),{});
+    return {path:bindings.$projectsRoot||this.projectsRoot,defaultPath:this.projectsRoot};
+  }
+  async projectDirectories(){
+    const bindings=await this.read(path.join(this.dataRoot,'folders.json'),{}),sources=new Map();
+    const parent=bindings.$projectsRoot||this.projectsRoot;
+    let directories=[];try{directories=await fs.readdir(parent,{withFileTypes:true});}catch(error){if(error.code!=='ENOENT')throw error;}
+    for(const entry of directories){
+      if(!entry.isDirectory()||!validId(entry.name))continue;
+      const root=path.join(parent,entry.name),manifest=await this.read(path.join(root,'projekt.json'));
+      if(manifest?.id===entry.name)sources.set(entry.name,root);
+    }
+    for(const [id,folder] of Object.entries(bindings)){
+      if(!validId(id)||typeof folder!=='string')continue;
+      const root=path.join(folder,id),manifest=await this.read(path.join(root,'projekt.json'));
+      if(manifest?.id===id)sources.set(id,root);
+    }
+    return sources;
+  }
+  async setProjectsRoot({folder}){
+    const target=await fs.realpath(folder);
+    if(!(await fs.stat(target)).isDirectory())throw Error('Choose a directory for projects');
+    const sources=await this.projectDirectories(),copies=[];
+    for(const [id,source] of sources){
+      const realSource=await fs.realpath(source),relative=path.relative(realSource,target);
+      if(relative===''||relative!=='..'&&!relative.startsWith('..'+path.sep)&&!path.isAbsolute(relative)){
+        const error=Error('The projects location cannot be inside a project directory');error.code='PROJECTS_ROOT_INSIDE_PROJECT';throw error;
+      }
+      const destination=path.join(target,id);
+      if(destination===realSource)continue;
+      try{await fs.lstat(destination);const error=Error('A project directory already exists at the destination: '+id);error.code='PROJECTS_ROOT_CONFLICT';throw error;}
+      catch(error){if(error.code!=='ENOENT')throw error;}
+      copies.push({id,source:realSource,destination});
+    }
+    // Publish the location only after every copy succeeds. Source files stay intact.
+    const staging=path.join(target,'.atrament-migrate-'+crypto.randomUUID());
+    await fs.mkdir(staging);
+    const copy=async(source,destination)=>{
+      const entry=await fs.lstat(source);
+      if(entry.isSymbolicLink())throw Error('Project directories cannot contain symbolic links');
+      if(entry.isDirectory()){
+        await fs.mkdir(destination);
+        for(const name of await fs.readdir(source))await copy(path.join(source,name),path.join(destination,name));
+      }else if(entry.isFile())await fs.copyFile(source,destination,fs.constants.COPYFILE_EXCL);
+      else throw Error('Unsupported file in project directory');
+    };
+    try{
+      for(const entry of copies)await copy(entry.source,path.join(staging,entry.id));
+      for(const entry of copies){
+        // An external process may have created a conflicting folder during copying.
+        try{await fs.lstat(entry.destination);throw Error('Destination project directory already exists: '+entry.id);}catch(error){if(error.code!=='ENOENT')throw error;}
+        await fs.rename(path.join(staging,entry.id),entry.destination);
+      }
+      await atomic(path.join(this.dataRoot,'folders.json'),JSON.stringify({$projectsRoot:target}));
+      return {path:target,copied:copies.length};
+    }finally{
+      // Only remove our own staging folder; existing project directories are untouched.
+      if(path.dirname(staging)===target&&/^\.atrament-migrate-[a-f0-9-]+$/.test(path.basename(staging)))await fs.rm(staging,{recursive:true,force:true}).catch(()=>{});
+    }
+  }
   async setFolder(projectId,folder){
     if(!validId(projectId))throw Error('Invalid project ID');
     const bindings=await this.read(path.join(this.dataRoot,'folders.json'),{});
@@ -38,7 +99,7 @@ class NativeStore{
     });
     if(!names.has('projekt.json'))throw Error('Missing project manifest');
     const bindings=await this.read(path.join(this.dataRoot,'folders.json'),{});
-    const parent=bindings[projectId]||this.projectsRoot;
+    const parent=bindings[projectId]||bindings.$projectsRoot||this.projectsRoot;
     await fs.mkdir(parent,{recursive:true});const realParent=await fs.realpath(parent),root=path.join(realParent,projectId);
     await fs.mkdir(root,{recursive:true});if(await fs.realpath(root)!==root)throw Error('Project folder cannot be a symbolic link');
     for(const entry of [...prepared.filter(e=>e.name!=='projekt.json'),prepared.find(e=>e.name==='projekt.json')]){
@@ -50,7 +111,7 @@ class NativeStore{
     return {path:root};
   }
   async dispatch(method,payload){
-    const allowed=['getState','putState','backup','listBackups','saveProject'];
+    const allowed=['getState','putState','backup','listBackups','saveProject','projectsLocation','setProjectsRoot'];
     if(!allowed.includes(method))throw Error('Unsupported native operation');
     const operation=this.queue.catch(()=>{}).then(()=>this[method](payload));this.queue=operation;return operation;
   }

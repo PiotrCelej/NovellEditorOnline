@@ -9,11 +9,13 @@ Wymagania: Windows 10/11 w wersji 64-bitowej. Pakiet zawiera własny silnik Elec
 3. Uruchom `install.cmd` albo w PowerShell: `powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1`.
 4. Otwórz **Atrament** z menu Start. Instalacja dotyczy bieżącego użytkownika i nie wymaga administratora.
 
-Program znajduje się w `%LOCALAPPDATA%\Programs\Atrament\1.0.0\Atrament`. Możesz też rozpakować ZIP i uruchomić `Atrament\Atrament.exe` bez instalacji. Zachowaj cały katalog programu, nie sam plik EXE. Pakiet nie ma własnego certyfikatu wydawcy Atrament ani automatycznych aktualizacji.
+Program znajduje się w `%LOCALAPPDATA%\Programs\Atrament\1.0.1\Atrament`. Możesz też rozpakować ZIP i uruchomić `Atrament\Atrament.exe` bez instalacji. Zachowaj cały katalog programu, nie sam plik EXE. Pakiet nie ma własnego certyfikatu wydawcy Atrament ani automatycznych aktualizacji.
 
 ## Zapis i przenoszenie danych
 
 Stan aplikacji, ustawienia i historia: `%APPDATA%\Atrament`. Osobne pliki projektu: systemowy katalog **Dokumenty → Atrament → Projects → identyfikator projektu**. System może przekierować Dokumenty do OneDrive. Whiteboard oraz załączniki zapisują się w `whiteboard/`, sceny w `teksty/`. Zapis jest automatyczny i nie korzysta z przeglądarkowego File System Access API. **Folder projektu…** pozwala wybrać inny katalog nadrzędny dla bieżącego projektu.
+
+**Ustawienia → Lokalizacja projektów → Wybierz katalog…** zmienia wspólną lokalizację wszystkich projektów na tym komputerze. Aktualna ścieżka jest widoczna w ustawieniach. Po wyborze aplikacja kopiuje istniejące katalogi projektów (również te z wcześniej wybranych indywidualnych lokalizacji) i używa nowego miejsca dla kolejnych zapisów oraz nowych projektów. Wybór pozostaje po ponownym uruchomieniu. Oryginały pozostają na dysku. Wybierz katalog bez kolidujących podfolderów projektów — aplikacja ich nie nadpisuje, a po błędzie zachowuje dotychczasową lokalizację. Ustawienia i historia pozostają w `%APPDATA%\Atrament`. Późniejszy wybór **Folder projektu…** nadal pozwala ustawić wyjątek dla konkretnego projektu.
 
 Po zmianie nazwy/usunięciu elementu wcześniejszy plik na dysku zostaje zachowany. Bieżący zestaw opisuje `projekt.json`. Aplikacja nie wczytuje automatycznie zewnętrznych zmian w pojedynczych plikach. Do odtworzenia lub przeniesienia projektu służą **Eksportuj ZIP / Importuj projekt** albo Google Drive.
 

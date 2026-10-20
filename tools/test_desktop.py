@@ -22,7 +22,7 @@ def main():
             file=directory/filename
             if file.exists():print(file.read_text(encoding='utf-8',errors='replace')[-12000:])
         raise RuntimeError('Native smoke failed (exit '+str(process.returncode)+'): '+str(directory))
-    print(result.read_text(encoding='utf-8'))
+    print(json.dumps(json.loads(result.read_text(encoding='utf-8')),ensure_ascii=True,indent=2))
 
 
 if __name__=='__main__':main()

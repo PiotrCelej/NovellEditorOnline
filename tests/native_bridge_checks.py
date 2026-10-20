@@ -45,6 +45,7 @@ def run_native_bridge_checks(browser, url, artifacts):
         page.reload();page.wait_for_selector('#app[aria-busy="false"]')
         assert page.locator('[data-action="whiteboard-open"]').count()==2
         page.locator('#sidebar [data-action="settings"]').click()
+        assert page.locator('[data-action="projects-root-choose"]').count()==0
         assert page.locator('#setting-client').is_hidden()
         assert 'pl.atrament.editor' in page.locator('#dialog-body').inner_text()
         page.locator('#dialog-close').click()
