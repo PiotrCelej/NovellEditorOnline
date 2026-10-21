@@ -65,6 +65,12 @@ async () => {
     await Promise.all([drive.sync(c),drive.sync(d)]);drive.heads=originalHeads;
     assert((await drive.heads(c.drive.folderId)).length===2,'Concurrent commits both retained');
     assert((await drive.sync(deviceB)).kind==='conflict','Divergent heads surfaced');
+    const branches=await drive.heads(c.drive.folderId),chosen=await drive.readRevision(c.drive.folderId,branches[0]);
+    chosen.drive.resolveHeads=branches.map(head=>head.id);
+    const resolved=await drive.sync(chosen);chosen.drive=resolved.binding;
+    assert(resolved.kind==='upload','Explicit branch choice publishes a resolution snapshot');
+    assert((await drive.heads(chosen.drive.folderId)).length===1,'Resolved branches have one shared head');
+    assert((await drive.sync(deviceB)).kind==='conflict','Unresolved local edits on another device stay protected');
     return {checks};
   }finally{window.fetch=original;}
 }

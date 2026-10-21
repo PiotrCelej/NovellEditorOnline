@@ -1,8 +1,9 @@
 'use strict';
 const fs=require('node:fs/promises'),path=require('node:path'),assert=require('node:assert/strict');
 const {NativeStore,validEntry}=require('./native-store.cjs');
-const {dialog}=require('electron');
+const {dialog,safeStorage}=require('electron');
 const {loopback}=require('./oauth.cjs');
+const {OAuthSession}=require('./oauth-session.cjs');
 async function wait(window,expression){
   const until=Date.now()+30000;
   while(Date.now()<until){if(await window.webContents.executeJavaScript(expression))return;await new Promise(resolve=>setTimeout(resolve,100));}
@@ -84,6 +85,27 @@ async function run(window,store,directory){
     const accepted=await fetch(flow.redirect+'?state='+flow.state+'&code=test-code');assert.equal(accepted.status,200);assert.equal(await flow.code,'test-code');
     assert.equal(flow.challenge.length,43);assert.ok(flow.verifier.length>=43);
   }finally{flow.close();}
+  // Real OS encryption and a mocked token endpoint: no Google account is used.
+  const credential={installed:{client_id:'test.apps.googleusercontent.com',client_secret:'public-desktop-config'}};
+  const vaultDirectory=path.join(directory,'oauth-test'),vault=new OAuthSession(vaultDirectory,safeStorage);
+  assert.equal(vault.canRemember(),true);
+  await vault.remember(credential,{access_token:'access-test',refresh_token:'refresh-test-private',expires_in:3600});
+  assert.equal((await fs.readFile(vault.file)).includes(Buffer.from('refresh-test-private')),false);
+  const originalFetch=global.fetch;let refreshCalls=0;
+  try{
+    global.fetch=async(url,options)=>{assert.equal(url,'https://oauth2.googleapis.com/token');assert.equal(options.body.get('grant_type'),'refresh_token');assert.equal(options.body.get('refresh_token'),'refresh-test-private');refreshCalls++;return new Response(JSON.stringify({access_token:'renewed-access',expires_in:3600}));};
+    const restored=new OAuthSession(vaultDirectory,safeStorage),token=await restored.restore(credential);
+    assert.equal(token.access_token,'renewed-access');assert.equal(Object.hasOwn(token,'refresh_token'),false);assert.equal(refreshCalls,1);
+    await restored.restore(credential);assert.equal(refreshCalls,1,'Reuse unexpired access token');
+    assert.equal(await restored.restore({installed:{client_id:'different.apps.googleusercontent.com'}}),null);
+    global.fetch=async()=>new Response(JSON.stringify({error:'temporarily_unavailable'}),{status:503});
+    await assert.rejects(new OAuthSession(vaultDirectory,safeStorage).restore(credential));assert.ok(await fs.stat(vault.file));
+    global.fetch=async()=>new Response(JSON.stringify({error:'invalid_grant'}),{status:400});
+    assert.equal(await new OAuthSession(vaultDirectory,safeStorage).restore(credential),null);await assert.rejects(fs.stat(vault.file),{code:'ENOENT'});
+    const unprotected=new OAuthSession(vaultDirectory,{isEncryptionAvailable:()=>true,getSelectedStorageBackend:()=> 'basic_text'},'linux');
+    const ephemeral=await unprotected.remember(credential,{access_token:'session-only',refresh_token:'never-write-plaintext'});
+    assert.equal(ephemeral.persistent,false);await assert.rejects(fs.stat(unprotected.file),{code:'ENOENT'});
+  }finally{global.fetch=originalFetch;await vault.clear();}
   await fs.writeFile(path.join(directory,'result.json'),JSON.stringify({status:'PASS',checks:['native startup','renderer sandbox','native state','separate text files','binary bytes','project manifest','path validation','history','restart','OAuth state and PKCE','projects location settings','canceled directory picker','copy all projects and individual locations','preserve original files','persist selected root across host instances','new projects in selected location','reject conflicts and nested destinations','copy failure keeps original location'],projectPath:migrated},null,2));
 }
 module.exports={run};

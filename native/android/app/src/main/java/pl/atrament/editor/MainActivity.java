@@ -101,7 +101,8 @@ public final class MainActivity extends Activity {
                     case "chooseFolder":validateId(payload.getString("projectId"));runOnUiThread(()->chooseFolder(requestId,payload.optString("projectId")));break;
                     case "download":byte[] data=Base64.decode(payload.getString("base64"),Base64.DEFAULT);String name=payload.getString("name");runOnUiThread(()->download(requestId,name,data));break;
                     case "clipboardRead":runOnUiThread(()->{ClipboardManager clipboard=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);reply(requestId,clipboard.hasPrimaryClip()?clipboard.getPrimaryClip().getItemAt(0).coerceToText(MainActivity.this).toString():"",null);});break;
-                    case "oauthConnect":runOnUiThread(()->authorize(requestId));break;
+                    case "oauthConnect":runOnUiThread(()->authorize(requestId,true));break;
+                    case "oauthRestore":runOnUiThread(()->authorize(requestId,false));break;
                     case "oauthDisconnect":runOnUiThread(()->Identity.getAuthorizationClient(MainActivity.this).revokeAccess(RevokeAccessRequest.builder().build()).addOnSuccessListener(result->reply(requestId,true,null)).addOnFailureListener(error->reply(requestId,null,error)));break;
                     default:throw new IOException("Unsupported native operation");
                 }
@@ -163,11 +164,12 @@ public final class MainActivity extends Activity {
         if(downloadRequest!=null){reply(id,null,new IOException("Save dialog is already open"));return;}
         downloadRequest=id;downloadBytes=data;startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE,name),DOWNLOAD);
     }
-    private void authorize(int id){
+    private void authorize(int id,boolean interactive){
         if(authRequest!=null){reply(id,null,new IOException("Google authorization is already in progress"));return;}authRequest=id;
         AuthorizationRequest request=AuthorizationRequest.builder().setRequestedScopes(Collections.singletonList(new Scope(DRIVE))).build();
         Identity.getAuthorizationClient(this).authorize(request).addOnSuccessListener(result->{
-            if(result.hasResolution())try{startIntentSenderForResult(result.getPendingIntent().getIntentSender(),AUTHORIZE,null,0,0,0);}catch(Exception error){reply(id,null,error);authRequest=null;}
+            if(result.hasResolution()&&!interactive){authRequest=null;reply(id,null,null);}
+            else if(result.hasResolution())try{startIntentSenderForResult(result.getPendingIntent().getIntentSender(),AUTHORIZE,null,0,0,0);}catch(Exception error){reply(id,null,error);authRequest=null;}
             else finishAuthorization(result);
         }).addOnFailureListener(error->{reply(id,null,error);authRequest=null;});
     }

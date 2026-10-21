@@ -14,6 +14,7 @@ const $=selector=>document.querySelector(selector),drive=new Drive(),projectFold
 let project,settings={clientId:'',destination:'local',font:'serif',size:20,zoom:100,highlights:true,sidebarWidth:null,language:'pl',notesOpen:false,notesWidth:300},ui={closed:new Set(['files']),collapsed:new Set(),query:''};
 let saveTimer,toastTimer,writeQueue=Promise.resolve(),persistedRevision=-1,persistedId='',saveFailed=false,syncing=false,locked=false,installPrompt;
 let lastDocumentText='',noteSelection=null,pastePending=false;
+let syncTimer,syncRetryAt=0,syncFailures=0,syncConflict=null,authRequired=false,discoveryShown=false,composing=false;
 const editor=new WritingEditor($('#editor'),text=>{if(!project || locked)return;const file=project.files[project.activeFile];if(file && file.text!==text){const next=editor.documentText();rebaseNotes(project.notes,file.id,lastDocumentText,next);lastDocumentText=next;noteSelection=null;file.text=text;change(false);notesPanel.render();}});
 const notesPanel=new NotesPanel({app:$('#app'),workspace:$('.workspace'),panel:$('#notes-panel'),list:$('#notes-list'),separator:$('#notes-resizer'),toggle:$('#notes-toggle'),getProject:()=>project,getSettings:()=>settings,savePreferences:()=>saveSettings(),isLocked:()=>locked,report});
 const focusMode=createFocusMode({app:$('#app'),editor:editor.element,button:$('#focus-button'),chrome:$('#editor-chrome'),edge:$('#focus-reveal'),notify:toast});
@@ -31,7 +32,7 @@ function notice(message='',error=false){$('#notice').textContent=message;$('#not
 function report(error){console.error(error);notice(error.message||t('error.generic'),true);const target=$('#form-error');if(target)target.textContent=error.message;}
 window.addEventListener('native-error',event=>report(event.detail));
 function recoverJournal(){try{localStorage.setItem('atrament-recovery',JSON.stringify(project));}catch{ /* IndexedDB remains the primary store; quota errors are reported by persist(). */ }}
-function change(render=true){project.revision++;project.updatedAt=new Date().toISOString();$('#save-status').textContent=t('status.saving');clearTimeout(saveTimer);saveTimer=setTimeout(()=>persist().catch(report),300);if(render)renderSidebar();renderCounts();renderSync();}
+function change(render=true){project.revision++;project.updatedAt=new Date().toISOString();$('#save-status').textContent=t('status.saving');clearTimeout(saveTimer);saveTimer=setTimeout(()=>persist().catch(report),300);scheduleSync(5000);if(render)renderSidebar();renderCounts();renderSync();}
 async function persist(){
   clearTimeout(saveTimer);
   const snapshot=clone(project);
@@ -137,7 +138,7 @@ function renderDocument({loadText=true}={}){
 }
 function renderCounts(){const counts=editor.counts();$('#word-count').textContent=`${counts.words.toLocaleString(locale())} ${t('count.words.'+new Intl.PluralRules(getLanguage()).select(counts.words))}`;$('#char-count').textContent=t('count.characters',{count:counts.characters.toLocaleString(locale())});}
 function renderSync(){
-  const enabled=settings.destination==='drive';$('#sync-status').textContent=syncing?t('sync.busy'):!enabled?t('sync.local'):!navigator.onLine?t('sync.offline'):!drive.connected?t('sync.connect'):project.drive?.savedRevision===project.revision?t('sync.done'):t('sync.pending');
+  const enabled=settings.destination==='drive';$('#sync-status').textContent=syncing?t('sync.busy'):!enabled?t('sync.local'):!navigator.onLine?t('sync.offline'):syncConflict===project.id?t('sync.conflict'):!drive.connected?t('sync.connect'):project.drive?.savedRevision===project.revision?t('sync.done'):t('sync.pending');
   $('#network-badge').innerHTML=`<i></i> ${navigator.onLine?t('network.local'):t('network.offline')}`;
 }
 function renderAll(){renderSidebar();renderDocument();renderSync();}
@@ -219,8 +220,9 @@ function settingsDialog(){
   $('#setting-font').onchange=async event=>{settings.font=event.target.value;try{await saveSettings();}catch(e){report(e);}};
   $('#setting-size').onchange=async event=>{settings.size=Number(event.target.value);try{await saveSettings();}catch(e){report(e);}};
   $('#setting-highlights').onchange=async event=>{settings.highlights=event.target.checked;try{await saveSettings();}catch(e){report(e);}};
-  $('#setting-destination').onchange=async event=>{settings.destination=event.target.value;try{await saveSettings();}catch(e){report(e);}};
-  $('#setting-client').onchange=async event=>{if(settings.clientId!==event.target.value.trim() && drive.connected)drive.disconnect();settings.clientId=event.target.value.trim();try{await saveSettings();}catch(e){report(e);}};
+  $('#setting-destination').onchange=async event=>{settings.destination=event.target.value;try{await saveSettings();scheduleSync(0);}catch(e){report(e);}};
+  $('#setting-client').disabled=syncing;
+  $('#setting-client').onchange=async event=>{try{if(settings.clientId!==event.target.value.trim()){await drive.disconnect();settings.driveAccount=null;authRequired=false;}settings.clientId=event.target.value.trim();await saveSettings();}catch(e){report(e);}};
   if(navigator.onLine)drive.loadIdentity().catch(()=>{});
   if(isNative){
     const hint=$('#setting-client').closest('label');
@@ -233,27 +235,50 @@ function settingsDialog(){
     }
   }
 }
-async function replaceProject(next){const previous=project,revision=project.revision;await persist();await backup(clone(project));if(project!==previous || project.revision!==revision)throw new Error(t('project.changedDuringDownload'));project=next;persistedId='';persistedRevision=-1;ui.collapsed.clear();renderAll();await persist();$('#dialog').close();notice();}
+async function replaceProject(next,{background=false}={}){const previous=project,revision=project.revision;await persist();await backup(clone(project));if(project!==previous || project.revision!==revision || background&&($('#dialog').open||composing))throw new Error(t('project.changedDuringDownload'));project=next;syncConflict=null;persistedId='';persistedRevision=-1;ui.collapsed.clear();renderAll();await persist();if(!background)$('#dialog').close();notice();scheduleSync(5000);}
 async function exportProject(){const entries=projectEntries(project);download(createZip(entries),`${safeName(project.title)}.zip`);toast(t('project.exported'));}
-async function syncProject(){
-  await persist();
-  if(settings.destination!=='drive'){toast(t('saved.local'));return;}
-  if(syncing){toast(t('sync.alreadyBusy'));return;}
-  if(!drive.connected || !navigator.onLine){notice(!navigator.onLine?t('sync.offlineNotice'):t('sync.connectNotice'));renderSync();return;}
-  syncing=true;renderSync();const snapshot=clone(project),source=project;
+function scheduleSync(delay=0){clearTimeout(syncTimer);if(project&&settings.destination==='drive'&&!locked)syncTimer=setTimeout(()=>syncProject({automatic:true}).catch(report),delay);}
+async function syncProject({automatic=false,discover=false}={}){
+  if(!project||locked)return;
+  if(syncing){if(!automatic)toast(t('sync.alreadyBusy'));return;}
+  if(automatic&&(document.hidden||$('#dialog').open||composing||syncConflict===project.id||Date.now()<syncRetryAt))return;
+  syncing=true;renderSync();
   try{
-    const result=await drive.sync(snapshot);if(project!==source)return;
-    if(result.kind==='conflict'){conflictDialog(result.folderId,result.heads);return;}
+    const folderError=await persist();if(folderError)throw folderError;
+    if(settings.destination!=='drive'){if(!automatic)toast(t('saved.local'));return;}
+    if(!navigator.onLine){if(!automatic)notice(t('sync.offlineNotice'));return;}
+    if(!drive.connected){
+      if(authRequired&&automatic)return;
+      if(!await drive.restore(settings.clientId,settings.driveAccount||project.drive?.account)){authRequired=true;notice(t('sync.connectNotice'));return;}
+    }
+    authRequired=false;
+    if(settings.driveAccount&&settings.driveAccount!==drive.user?.permissionId)throw new Error(t('drive.wrongAccount'));
+    const source=project,session=drive.session;
+    // An imported/previously uploaded project can be rediscovered by identity.
+    // Never silently replace unrelated local work with an arbitrary remote project.
+    if(!project.drive?.folderId){
+      const remote=await drive.projects();if(project!==source||drive.session!==session||settings.destination!=='drive')return;
+      const matches=remote.filter(item=>item.appProperties?.projectId===project.id);
+      if(matches.length===1){project.drive={folderId:matches[0].id,headId:null,savedRevision:-1,account:drive.user.permissionId};await persist();}
+      else if(remote.length&&(discover||automatic)){
+        if(!discoveryShown&&!$('#dialog').open){discoveryShown=true;showDriveProjects(remote,true);}return;
+      }else if(automatic&&project.revision===0)return;
+    }
+    const snapshot=clone(project),result=await drive.sync(snapshot,{onBinding:async binding=>{if(project!==source||drive.session!==session||settings.destination!=='drive')throw new Error(t('project.changedDuringDownload'));project.drive=binding;const error=await persist();if(error)throw error;}});
+    if(project!==source||drive.session!==session||settings.destination!=='drive')return;
+    syncFailures=0;syncRetryAt=0;
+    if(result.kind==='conflict'){syncConflict=project.id;if(!automatic||!$('#dialog').open)conflictDialog(result.folderId,result.heads);return;}
     if(result.kind==='download'){
-      if(project.revision!==snapshot.revision){conflictDialog(result.project.drive.folderId,[{id:result.project.drive.headId,name:t('sync.newRemote')}]);return;}
-      await replaceProject(result.project);toast(t('sync.downloaded'));
-    }else{project.drive=result.binding;await persist();notice();toast(project.revision===snapshot.revision?t('sync.uploaded'):t('sync.moreChanges'));}
-  }catch(error){report(error);}finally{syncing=false;renderSync();}
+      if(project.revision!==snapshot.revision||automatic&&($('#dialog').open||composing)){scheduleSync(5000);return;}
+      await replaceProject(result.project,{background:automatic});toast(t('sync.downloaded'));
+    }else{project.drive=result.binding;await persist();notice();if(result.kind!=='unchanged'||!automatic)toast(project.revision===snapshot.revision?t('sync.uploaded'):t('sync.moreChanges'));if(project.revision!==snapshot.revision)scheduleSync(5000);}
+  }catch(error){syncFailures++;syncRetryAt=Date.now()+Math.min(300000,10000*2**Math.min(syncFailures-1,5));if(error.code==='auth'||error.code==='account')authRequired=true;report(error);}finally{syncing=false;renderSync();}
 }
 function conflictDialog(folderId,heads){
   showDialog(t('conflict.title'),`<p class="dialog-description">${t('conflict.hint')}</p>${heads.map(h=>`<div class="backup-row"><span>${esc(h.name)}</span><button class="secondary-button" data-action="conflict-remote" data-folder="${esc(folderId)}" data-head="${esc(h.id)}">${t('conflict.download')}</button></div>`).join('')}<div class="dialog-actions"><button class="secondary-button" data-action="close-dialog">${t('conflict.back')}</button><button class="primary-button" data-action="conflict-copy">${t('conflict.copy')}</button></div>`);
 }
-async function driveProjects(){const projects=await drive.projects();showDialog(t('drive.projects'),`<p class="dialog-description">${t('drive.openHint')}</p>${projects.map(p=>`<div class="backup-row"><span>${esc(p.name)}</span><button class="secondary-button" data-action="drive-open" data-id="${esc(p.id)}">${t('open')}</button></div>`).join('')||empty(t('drive.empty'))}`);}
+function showDriveProjects(projects,offerLocal=false){showDialog(t('drive.projects'),`<p class="dialog-description">${t('drive.openHint')}</p>${projects.map(p=>`<div class="backup-row"><span>${esc(p.name)}</span><button class="secondary-button" data-action="drive-open" data-id="${esc(p.id)}">${t('open')}</button></div>`).join('')||empty(t('drive.empty'))}${offerLocal?`<div class="dialog-actions"><button class="secondary-button" data-action="sync-local-project">${t('drive.useLocal')}</button></div>`:''}`);}
+async function driveProjects(){showDriveProjects(await drive.projects());}
 async function backupsDialog(){const backups=await listBackups();showDialog(t('history.title'),`<p class="dialog-description">${t('history.hint')}</p>${backups.map(b=>`<div class="backup-row"><span>${esc(b.title)}<br><small>${new Date(b.date).toLocaleString(locale())}</small></span><button class="secondary-button" data-action="backup-restore" data-id="${esc(b.id)}">${t('history.restore')}</button></div>`).join('')||empty(t('history.empty'))}`);}
 
 const actions={
@@ -266,7 +291,7 @@ const actions={
     }catch(error){throw new Error(t('projectsRoot.failed',{message:error.message}));}
     finally{if(button.isConnected)button.disabled=false;}
   },
-  'oauth-config':async()=>{const config=await nativeRequest('oauthConfigure');if(config){settings.clientId=config.clientId;await saveSettings();settingsDialog();}},
+  'oauth-config':async()=>{if(syncing)throw new Error(t('sync.alreadyBusy'));const config=await nativeRequest('oauthConfigure');if(config){await drive.disconnect();settings.driveAccount=null;authRequired=false;settings.clientId=config.clientId;await saveSettings();settingsDialog();}},
   ...whiteboard.actions,
   'folder-choose':async()=>{
     const source=project;
@@ -301,10 +326,11 @@ const actions={
   'focus':()=>focusMode.toggle(),
   'copy':()=>clipboard(false),'cut':()=>clipboard(true),'paste':()=>pasteAtCursor(),
   'zoom-in':()=>setTextZoom(settings.zoom+10),'zoom-out':()=>setTextZoom(settings.zoom-10),'zoom-reset':()=>setTextZoom(100),
-  'connect':async el=>{el.disabled=true;try{settings.clientId=$('#setting-client').value.trim();await saveSettings();await drive.connect(settings.clientId);settings.destination='drive';await saveSettings();settingsDialog();toast(t('drive.connectedToast'));}finally{if(el.isConnected)el.disabled=false;}},
-  'disconnect':()=>{drive.disconnect();renderSync();settingsDialog();},'drive-projects':()=>driveProjects(),
+  'connect':async el=>{if(syncing)throw new Error(t('sync.alreadyBusy'));el.disabled=true;try{settings.clientId=$('#setting-client').value.trim();await saveSettings();await drive.connect(settings.clientId);settings.destination='drive';settings.driveAccount=drive.user.permissionId;authRequired=false;syncConflict=null;discoveryShown=false;syncRetryAt=0;await saveSettings();$('#dialog').close();toast(t('drive.connectedToast'));await syncProject({discover:true});if(drive.persistent===false)notice(t('drive.sessionOnly'));}finally{if(el.isConnected)el.disabled=false;}},
+  'disconnect':async()=>{if(syncing)throw new Error(t('sync.alreadyBusy'));authRequired=true;settings.destination='local';settings.driveAccount=null;await saveSettings();await drive.disconnect();renderSync();settingsDialog();},'drive-projects':()=>driveProjects(),
+  'sync-local-project':async()=>{$('#dialog').close();await syncProject();},
   'drive-open':async el=>{const heads=await drive.heads(el.dataset.id);if(!heads.length)throw new Error(t('drive.incomplete'));if(heads.length>1){conflictDialog(el.dataset.id,heads);return;}await replaceProject(await drive.readRevision(el.dataset.id,heads[0]));settings.destination='drive';await saveSettings();toast(t('drive.downloadedToast'));},
-  'conflict-remote':async el=>{await replaceProject(await drive.readRevision(el.dataset.folder,{id:el.dataset.head}));settings.destination='drive';await saveSettings();toast(t('conflict.downloaded'));},
+  'conflict-remote':async el=>{if(syncing)throw new Error(t('sync.alreadyBusy'));const heads=await drive.heads(el.dataset.folder),next=await drive.readRevision(el.dataset.folder,{id:el.dataset.head});if(heads.length>1&&heads.some(head=>head.id===el.dataset.head))next.drive.resolveHeads=heads.map(head=>head.id);await replaceProject(next);settings.destination='drive';await saveSettings();toast(t('conflict.downloaded'));scheduleSync(0);},
   'conflict-copy':async()=>{const next=clone(project);next.id=uid();next.title=next.title.slice(0,180)+t('copy.suffix');next.nodes.find(n=>n.type==='root').title=next.title;next.drive=null;next.revision++;await replaceProject(next);toast(t('conflict.created'));},
   'backups':()=>backupsDialog(),'backup-restore':async el=>{const entry=(await listBackups()).find(b=>b.id===el.dataset.id);if(!entry)throw new Error(t('history.notFound'));const next=validateProject(entry.project);next.id=uid();next.title=next.title.slice(0,180)+t('restore.suffix');next.nodes.find(n=>n.type==='root').title=next.title;await replaceProject(next);toast(t('history.restored'));},
   'install':async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null;$('#install-button').hidden=true;}else toast(t('install.hint'));}
@@ -354,9 +380,13 @@ $('#import-text').addEventListener('change',async event=>{
   }catch(error){report(error);}
 });
 window.addEventListener('offline',()=>{renderSync();if(settings.destination==='drive')notice(t('network.offlineNotice'));});
-window.addEventListener('online',()=>{renderSync();if(settings.destination==='drive'&&drive.connected)syncProject().catch(report);else if(settings.destination==='drive')notice(t('network.onlineNotice'));else notice();});
+window.addEventListener('online',()=>{renderSync();syncRetryAt=0;authRequired=false;scheduleSync(0);});
+window.addEventListener('focus',()=>scheduleSync(0));
 window.addEventListener('beforeunload',event=>{if(project&&!locked&&(saveFailed || persistedId!==project.id || persistedRevision!==project.revision)){recoverJournal();event.preventDefault();event.returnValue='';}});
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&project&&!locked){recoverJournal();persist().catch(report);}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&project&&!locked){recoverJournal();persist().catch(report);}else scheduleSync(0);});
+editor.element.addEventListener('compositionstart',()=>composing=true);
+editor.element.addEventListener('compositionend',()=>{composing=false;scheduleSync(5000);});
+$('#dialog').addEventListener('close',()=>scheduleSync(1000));
 window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;$('#install-button').hidden=false;});
 
 async function start(){
@@ -366,6 +396,7 @@ async function start(){
     try{const journal=JSON.parse(localStorage.getItem('atrament-recovery')||'null');if(journal&&journal.id===project.id&&journal.revision>project.revision){const recovered=validateProject(journal);recovered.drive=journal.drive;project=recovered;notice(t('recovery.done'));}}catch{notice(t('recovery.failed'),true);}
     renderAll();await persist();if(saved)await backup(clone(project));
     $('#app').setAttribute('aria-busy','false');
+    scheduleSync(0);setInterval(()=>scheduleSync(0),30000);
     let lastBackup=project.revision;
     setInterval(async()=>{if(project.revision!==lastBackup&&!locked){try{await backup(clone(project));lastBackup=project.revision;}catch(error){report(error);}}},300000);
     if(isNative){$('#install-button').hidden=true;}

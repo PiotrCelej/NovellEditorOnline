@@ -1,7 +1,58 @@
 ATRAMENT — OPIS ZMIAN I KONTEKST DLA AGENTA AI
-Aktualizacja: 2026-10-20
+Aktualizacja: 2026-10-21
 Kodowanie: UTF-8
-Wersje: Windows/Linux 1.0.1; Android 1.0.0; cache PWA atrament-shell-v8.
+Wersje: Windows/Linux/Android 1.1.0; cache PWA atrament-shell-v9.
+
+2026-10-21 — 1.1.0: AUTOMATYCZNA SYNCHRONIZACJA MIĘDZY URZĄDZENIAMI
+
+- Synchronizowany jest bieżący otwarty projekt: przy starcie, po powrocie
+  internetu, po aktywowaniu okna i co 30 sekund. Zmiany są wysyłane po
+  5 sekundach przerwy w pisaniu. Zapisz / Ctrl+S działa natychmiast.
+- Kontroler w static/app.js blokuje równoległe synchronizacje, odkłada
+  pracę automatyczną przy ukrytym oknie, otwartym dialogu i kompozycji IME.
+  Błędy są ponawiane z opóźnieniem 10 s do 5 min. Zapis lokalny trwa dalej.
+- Kierunek wynika ze wspólnego headId i savedRevision, nie z dat urządzeń.
+  Nowa wersja z chmury jest pobierana, gdy lokalna nie była zmieniana.
+  Wersja lokalna zmieniona od wspólnej podstawy jest wysyłana. Rozbieżne
+  edycje wywołują konflikt. Kopia lokalna trafia do historii przed zamianą.
+- Kontrola źródła i rewizji chroni edycję wykonaną podczas pobierania.
+  Pobranie aktualizuje również natywne osobne pliki projektu.
+- Nowe urządzenie pokazuje listę istniejących projektów do wyboru. Nie
+  zastępuje innego projektu samoczynnie i nie wysyła przykładu przy starcie.
+  Po połączeniu Google od razu następuje sprawdzenie Drive.
+- Przy pierwszym wysyłaniu binding do nowego folderu jest zapisywany przed
+  plikami. Nieudane wysyłanie może być ponowione w tym samym folderze.
+- Wybór gałęzi konfliktu publikuje nową wersję z rodzicami parent i mergeN.
+  heads() uwzględnia wszystkich rodziców; starsze pliki nie są kasowane.
+  Limit 29 gałęzi respektuje limit 30 prywatnych właściwości Drive.
+  Zaktualizuj wszystkie urządzenia przed używaniem rozstrzygania gałęzi.
+- Desktop OAuth prosi teraz o access_type=offline. Nowy OAuthSession
+  (native/desktop/oauth-session.cjs) szyfruje refresh token przez safeStorage
+  w prywatnym drive-session.enc. Windows używa DPAPI; Linux Keyring/KWallet.
+  Linux basic_text jest odrzucany: bez bezpiecznego magazynu pozostaje
+  tylko sesja w pamięci. Renderer nigdy nie dostaje refresh tokena.
+- oauthRestore odnawia dostęp bez okna logowania. invalid_grant usuwa
+  nieaktualne poświadczenie; błędy sieci go zachowują. Wylogowanie usuwa
+  plik sesji i próbuje cofnąć zgodę Google. Dostęp jest sprawdzany dla
+  zapamiętanego konta, także po przywróceniu sesji.
+- Android oauthRestore używa AuthorizationClient. hasResolution() podczas
+  próby automatycznej oznacza prośbę o ręczne połączenie, bez uruchamiania
+  okna Google w tle. Własny refresh token nie jest zapisywany w aplikacji.
+- Przeglądarkowy token nadal pozostaje w pamięci. Po restarcie tej wersji
+  potrzebny jest przycisk Połącz, potem synchronizacja działa automatycznie.
+- Po aktualizacji starszego wydania desktop trzeba raz połączyć Google,
+  aby udzielić zgody na dostęp offline. Cofnięta zgoda wymaga powtórzenia.
+- Dodano tests/sync_checks.py (także w pełnej suite browser_checks.py):
+  niezależne profile Windows/Linux/Android, startup, polling, offline,
+  ponowienie, konta, zapis plików i konflikt. Drive jest atrapą REST.
+- Rozszerzono drive_scenarios.js o rozstrzygnięcie wielu gałęzi, a natywny
+  smoke.cjs o rzeczywiste szyfrowanie Windows i atrapę odnawiania OAuth.
+- Pakiety i instrukcje mają 1.1.0; Android versionCode=2 (ten sam podpis).
+  Wszystkie 4 testy unittest, pełne browser_checks.py i natywny test
+  Windows: PASS. Zbudowano ZIP, DEB i podpisany APK; kontrola pakietów
+  porównuje również ich zasoby web i host desktop z bieżącymi źródłami.
+  Test prawdziwego logowania Google i fizycznego tabletu wymaga konfiguracji
+  i konta użytkownika. Linux nadal wymaga sprawdzenia na systemie docelowym.
 
 2026-10-20 — DESKTOP 1.0.1: WSPÓLNA LOKALIZACJA PROJEKTÓW
 

@@ -39,7 +39,11 @@ Po cofnięciu dostępu do folderu aplikacja zgłasza błąd, zachowując prywatn
 1. W tym samym projekcie Google Cloud co klient Web/Desktop włącz **Google Drive API**, ekran zgody i użytkowników testowych.
 2. Dodaj klienta OAuth typu **Android** dla pakietu **`pl.atrament.editor`**. Podaj odcisk **SHA-1** z `CERTIFICATE.txt` obok APK. Każdy inny klucz podpisujący wymaga rejestracji jego odcisku.
 3. W Atramencie wybierz **Ustawienia → Połącz Google Drive**. Autoryzacja korzysta z natywnego Google Identity Services `AuthorizationClient`, poza WebView. Wybierz konto i zaakceptuj zakres `drive.file`.
-4. Wybierz **To urządzenie + Google Drive**. Przycisk **Zapisz** synchronizuje sceny, Whiteboard i załączniki. Po uruchomieniu połącz konto ponownie; zapis lokalny działa również bez konta i internetu.
+4. Wybierz **To urządzenie + Google Drive**. Przycisk **Zapisz** synchronizuje od razu sceny, notatki, Whiteboard i załączniki. Na kolejnym urządzeniu połącz to samo konto i wybierz właściwy projekt z listy Drive.
+
+Wersja 1.1.0 sprawdza bieżący projekt przy starcie, co 30 sekund, po powrocie internetu i po powrocie do aplikacji. Po 5 sekundach przerwy w pisaniu wysyła zmiany. Nowszą pracę z chmury zapisuje lokalnie, wykonując wcześniej kopię poprzedniej wersji w historii. Nowsza praca lokalna jest wysyłana; niezależne zmiany na dwóch urządzeniach powodują wybór wersji. Przed przejściem na drugi komputer lub tablet poczekaj na **Zsynchronizowano**. Synchronizacja działa, gdy aplikacja jest uruchomiona i widoczna; Android może wstrzymać pracę w tle.
+
+Przy kolejnych uruchomieniach aplikacja próbuje odzyskać autoryzację przez usługi Google Play bez otwierania okna logowania. Jeśli Google wymaga wyboru konta lub ponownej zgody, pokaże komunikat o połączeniu w ustawieniach. Nie przechowuje własnego refresh tokena w plikach. Zapis lokalny działa bez konta i internetu. [Pełny opis synchronizacji](../../README.md#konfiguracja-google-drive).
 
 Nie wpisujesz Web Client ID ani Client Secret w aplikacji Android. Błędy konfiguracji klienta/SHA-1 są zwracane przez Google. Ta integracja wymaga aktualnych usług Google Play i rzeczywistego konta; sam podpis APK nie weryfikuje logowania. Dokumentacja: [Autoryzacja dostępu do danych Google na Androidzie](https://developer.android.com/identity/authorization).
 

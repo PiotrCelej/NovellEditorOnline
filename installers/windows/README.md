@@ -9,7 +9,7 @@ Wymagania: Windows 10/11 w wersji 64-bitowej. Pakiet zawiera własny silnik Elec
 3. Uruchom `install.cmd` albo w PowerShell: `powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1`.
 4. Otwórz **Atrament** z menu Start. Instalacja dotyczy bieżącego użytkownika i nie wymaga administratora.
 
-Program znajduje się w `%LOCALAPPDATA%\Programs\Atrament\1.0.1\Atrament`. Możesz też rozpakować ZIP i uruchomić `Atrament\Atrament.exe` bez instalacji. Zachowaj cały katalog programu, nie sam plik EXE. Pakiet nie ma własnego certyfikatu wydawcy Atrament ani automatycznych aktualizacji.
+Program znajduje się w `%LOCALAPPDATA%\Programs\Atrament\1.1.0\Atrament`. Możesz też rozpakować ZIP i uruchomić `Atrament\Atrament.exe` bez instalacji. Zachowaj cały katalog programu, nie sam plik EXE. Pakiet nie ma własnego certyfikatu wydawcy Atrament ani automatycznych aktualizacji.
 
 ## Zapis i przenoszenie danych
 
@@ -27,8 +27,10 @@ Przed przejściem z wersji przeglądarkowej wyeksportuj w niej ZIP, a następnie
 2. Dodaj klienta OAuth **Desktop app**. Klient typu Web application z wersji przeglądarkowej nie jest zamiennikiem.
 3. Pobierz plik JSON klienta. W Atramencie wybierz **Ustawienia → Wczytaj konfigurację Google OAuth…** i wskaż JSON.
 4. Wybierz **Połącz Google Drive**. Logowanie odbywa się w systemowej przeglądarce, a odpowiedź wraca przez chwilowy port na `127.0.0.1`. Aplikacja używa PKCE, sprawdza `state` i prosi tylko o `drive.file`.
-5. Wybierz zapis **To urządzenie + Google Drive**. **Zapisz / Ctrl+S** synchronizuje wszystkie pliki, również Whiteboard. Konflikty zachowują oddzielne wersje, jak w poprzedniej aplikacji.
+5. Wybierz zapis **To urządzenie + Google Drive**. **Zapisz / Ctrl+S** synchronizuje od razu. Po połączeniu na drugim urządzeniu wybierz projekt z listy Drive. Od tej pory bieżący projekt jest sprawdzany automatycznie przy starcie, co 30 sekund, po odzyskaniu internetu i po powrocie do okna. Zmiany są wysyłane po 5 sekundach przerwy w pisaniu. Synchronizacja obejmuje sceny, notatki, Whiteboard i załączniki.
 
-Używaj klientów Windows, Linux, Android i Web w tym samym projekcie Google Cloud, aby pracowały z tym samym dostępem do plików aplikacji. Token sesji nie jest zapisywany na dysku; po ponownym uruchomieniu lub wygaśnięciu sesji połącz konto ponownie. Rzeczywiste logowanie wymaga Twojej konfiguracji i zgody Google.
+Używaj tego samego konta i klientów Windows, Linux, Android i Web w tym samym projekcie Google Cloud. Wersja 1.1.0 zapamiętuje zgodę Google: po pierwszym połączeniu odnawia sesję przy następnym uruchomieniu. Refresh token jest szyfrowany przez Windows DPAPI w `%APPDATA%\Atrament\drive-session.enc`, poza projektami i kopiami. Po aktualizacji starszego wydania połącz konto raz, aby udzielić zgody na odnawianie sesji. Cofnięcie zgody lub wygaśnięcie uprawnień może wymagać ponownego połączenia. Rzeczywiste logowanie wymaga Twojej konfiguracji i zgody Google.
+
+Nowsza wersja z Drive zastępuje pliki lokalne po utworzeniu kopii w historii. Nowsza praca lokalna jest wysyłana. Niezależne zmiany na obu urządzeniach powodują wybór wersji z zachowaniem kopii. Przed zmianą komputera poczekaj na **Zsynchronizowano**; program musi być uruchomiony. Pełny opis: [synchronizacja w README](../../README.md#konfiguracja-google-drive).
 
 Źródło sposobu autoryzacji: [Google OAuth dla aplikacji komputerowych](https://developers.google.com/identity/protocols/oauth2/native-app).

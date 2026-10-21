@@ -1,13 +1,14 @@
 'use strict';
-const {app,BrowserWindow,protocol,ipcMain,dialog,shell,clipboard,net}=require('electron');
+const {app,BrowserWindow,protocol,ipcMain,dialog,shell,clipboard,net,safeStorage}=require('electron');
 const path=require('node:path'),fs=require('node:fs/promises');
 const {pathToFileURL}=require('node:url');
 const {NativeStore,atomic}=require('./native-store.cjs');
 const {authorize}=require('./oauth.cjs');
+const {OAuthSession}=require('./oauth-session.cjs');
 protocol.registerSchemesAsPrivileged([{scheme:'atrament',privileges:{standard:true,secure:true,supportFetchAPI:true,corsEnabled:true}}]);
 app.setName('Atrament');
 app.setPath('userData',path.join(app.getPath('appData'),'Atrament'));
-let window,store,credentials,authPending=false,closing=false;
+let window,store,credentials,oauthSession,authPending=false,closing=false;
 const smoke=process.env.ATRAMENT_SMOKE_DIR;
 if(smoke)app.disableHardwareAcceleration();
 if(smoke)app.setPath('userData',path.resolve(smoke,'data'));
@@ -18,6 +19,7 @@ async function configure(){
   if(result.canceled)return null;
   const input=JSON.parse(await fs.readFile(result.filePaths[0],'utf8'));
   if(!input.installed?.client_id?.endsWith('.apps.googleusercontent.com')||!input.installed?.client_secret)throw Error('Wymagany plik JSON klienta typu Desktop app.');
+  await oauthSession.clear();
   credentials={installed:{client_id:input.installed.client_id,client_secret:input.installed.client_secret}};
   await atomic(path.join(app.getPath('userData'),'desktop-oauth.json'),JSON.stringify(credentials));
   return {clientId:credentials.installed.client_id};
@@ -37,6 +39,7 @@ app.whenReady().then(async()=>{
   });
   store=new NativeStore(app.getPath('userData'),smoke?path.resolve(smoke,'projects'):path.join(app.getPath('documents'),'Atrament','Projects'));
   credentials=await store.read(path.join(app.getPath('userData'),'desktop-oauth.json'));
+  oauthSession=new OAuthSession(app.getPath('userData'),safeStorage);
   window=new BrowserWindow({width:1440,height:960,minWidth:900,minHeight:600,title:'Atrament',icon:path.join(root,'static/icon-192.png'),show:!smoke,
     webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,webviewTag:false,offscreen:!!smoke}});
   window.setMenuBarVisibility(false);
@@ -66,11 +69,18 @@ app.whenReady().then(async()=>{
     if(method==='oauthConnect'){
       if(authPending)throw Error('Google authorization is already in progress');authPending=true;
       try{if(!credentials||payload.clientId&&payload.clientId!==credentials.installed.client_id){if(!await configure())throw Error('Anulowano konfigurację OAuth');}
-        return await authorize(credentials,url=>shell.openExternal(url));
+        await oauthSession.clear();
+        return await oauthSession.remember(credentials,await authorize(credentials,url=>shell.openExternal(url)));
       }finally{authPending=false;}
     }
+    if(method==='oauthRestore'){
+      if(authPending)return null;authPending=true;
+      try{if(payload.clientId&&payload.clientId!==credentials?.installed?.client_id)return null;return await oauthSession.restore(credentials);}finally{authPending=false;}
+    }
     if(method==='oauthDisconnect'){
-      await fetch('https://oauth2.googleapis.com/revoke',{method:'POST',signal:AbortSignal.timeout(30000),body:new URLSearchParams({token:payload.token})});return true;
+      if(authPending)throw Error('Google authorization is already in progress');
+      const token=await oauthSession.clear()||payload.token;
+      if(token)await fetch('https://oauth2.googleapis.com/revoke',{method:'POST',signal:AbortSignal.timeout(30000),body:new URLSearchParams({token})});return true;
     }
     throw Error('Unsupported native operation');
   });

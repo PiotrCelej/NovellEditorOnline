@@ -14,6 +14,7 @@ from notes_checks import run_notes_checks
 from zoom_paste_checks import run_zoom_paste_checks
 from whiteboard_checks import run_whiteboard_checks
 from native_bridge_checks import run_native_bridge_checks
+from sync_checks import run_sync_checks
 from playwright.sync_api import sync_playwright
 
 
@@ -245,6 +246,7 @@ def main():
             run_zoom_paste_checks(page, artifacts)
             run_whiteboard_checks(page, context, artifacts)
             run_native_bridge_checks(browser, url, artifacts)
+            run_sync_checks(browser, url)
             # A long project must scroll inside the sidebar, independently of the scene.
             page.evaluate('''async () => {
                 const {getState}=await import('/static/storage.js');

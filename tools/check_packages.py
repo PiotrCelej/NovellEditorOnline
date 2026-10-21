@@ -9,6 +9,14 @@ import zipfile
 ROOT=Path(__file__).resolve().parents[1]
 
 
+def current_sources(read, prefix):
+    for directory in ['static', 'templates']:
+        for source in (ROOT/directory).rglob('*'):
+            if source.is_file():
+                name=source.relative_to(ROOT).as_posix()
+                assert read(prefix+name)==source.read_bytes(),'Outdated packaged source: '+name
+
+
 def ar_members(file):
     with file.open('rb') as archive:
         assert archive.read(8)==b'!<arch>\n','Invalid Debian ar header'
@@ -23,7 +31,7 @@ def ar_members(file):
 def main():
     files={
         'windows':ROOT/'installers/windows/Atrament-Windows-x64.zip',
-        'linux':ROOT/'installers/linux/atrament_1.0.1_amd64.deb',
+        'linux':ROOT/'installers/linux/atrament_1.1.0_amd64.deb',
         'android':ROOT/'installers/android/Atrament-Android-tablet.apk',
     }
     results=[]
@@ -31,8 +39,12 @@ def main():
         assert archive.read('Atrament/Atrament.exe')[:2]==b'MZ'
         assert json.loads(archive.read('Atrament/resources/app/package.json'))['main']=='main.cjs'
         assert 'nativeRequest' in archive.read('Atrament/resources/app/web/static/native.js').decode()
-        for name in ['native-store.cjs','oauth.cjs','preload.cjs']:assert 'Atrament/resources/app/'+name in archive.namelist()
-    results.append('Windows PE executable, native host, OAuth and web assets')
+        for name in ['native-store.cjs','oauth.cjs','oauth-session.cjs','preload.cjs']:assert 'Atrament/resources/app/'+name in archive.namelist()
+        current_sources(archive.read,'Atrament/resources/app/web/')
+        for source in (ROOT/'native/desktop').glob('*.cjs'):
+            assert archive.read('Atrament/resources/app/'+source.name)==source.read_bytes()
+        assert json.loads(archive.read('Atrament/resources/app/package.json'))['version']=='1.1.0'
+    results.append('Windows PE executable, current native host, encrypted OAuth session and current web assets (1.1.0)')
     members=dict(ar_members(files['linux']));assert members['debian-binary']==b'2.0\n'
     with tarfile.open(fileobj=io.BytesIO(members['control.tar.gz']),mode='r:gz') as archive:
         control=archive.extractfile('./control').read().decode();assert 'Architecture: amd64' in control and 'Depends:' in control
@@ -45,7 +57,10 @@ def main():
         for entry in entries.values():
             assert not Path(entry.name).is_absolute() and '..' not in Path(entry.name).parts
             if not entry.issym():assert not entry.mode&0o022,'Writable packaged system file: '+entry.name
-        for name in ['main.cjs','oauth.cjs','web/static/native.js']:assert 'opt/atrament/resources/app/'+name in entries
+        for name in ['main.cjs','oauth.cjs','oauth-session.cjs','web/static/native.js']:assert 'opt/atrament/resources/app/'+name in entries
+        current_sources(lambda name:archive.extractfile(name).read(),'opt/atrament/resources/app/web/')
+        for source in (ROOT/'native/desktop').glob('*.cjs'):
+            assert archive.extractfile('opt/atrament/resources/app/'+source.name).read()==source.read_bytes()
     results.append('Linux ar/deb, ELF binary, dependencies, native assets, root-owned sandbox and safe permissions')
     with zipfile.ZipFile(files['android']) as archive:
         assert archive.read('classes.dex')[:4]==b'dex\n'
@@ -53,8 +68,9 @@ def main():
         assert 'assets/web/static/native.js' in archive.namelist()
         assert 'nativeRequest' in archive.read('assets/web/static/native.js').decode()
         assert not any('signing.p12' in name or 'password.txt' in name for name in archive.namelist())
+        current_sources(archive.read,'assets/web/')
     assert (ROOT/'installers/android/CERTIFICATE.txt').exists()
-    results.append('Android DEX, binary manifest, bundled web assets and public signing certificate')
+    results.append('Android DEX, binary manifest, current bundled web assets and public signing certificate')
     for platform,file in files.items():
         hasher=hashlib.sha256()
         with file.open('rb') as content:

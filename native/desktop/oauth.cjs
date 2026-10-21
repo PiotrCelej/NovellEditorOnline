@@ -24,14 +24,22 @@ async function authorize(credentials,openExternal){
   const flow=await loopback();
   try{
     const params=new URLSearchParams({client_id:client.client_id,redirect_uri:flow.redirect,response_type:'code',scope:SCOPE,
-      state:flow.state,code_challenge:flow.challenge,code_challenge_method:'S256',access_type:'online',prompt:'select_account'});
+      state:flow.state,code_challenge:flow.challenge,code_challenge_method:'S256',access_type:'offline',prompt:'consent select_account'});
     await openExternal('https://accounts.google.com/o/oauth2/v2/auth?'+params);
     const code=await flow.code;
     const response=await fetch('https://oauth2.googleapis.com/token',{method:'POST',signal:AbortSignal.timeout(45000),
       body:new URLSearchParams({client_id:client.client_id,client_secret:client.client_secret,code,code_verifier:flow.verifier,redirect_uri:flow.redirect,grant_type:'authorization_code'})});
     const token=await response.json();if(!response.ok||!token.access_token)throw Error(token.error_description||token.error||'OAuth token exchange failed');
     if(token.scope&&!token.scope.split(' ').includes(SCOPE))throw Error('Google Drive scope was not granted');
-    return {access_token:token.access_token,expires_in:token.expires_in};
+    return token;
   }finally{flow.close();}
 }
-module.exports={authorize,loopback};
+async function refresh(credentials,refreshToken){
+  const client=credentials.installed;
+  const response=await fetch('https://oauth2.googleapis.com/token',{method:'POST',signal:AbortSignal.timeout(45000),
+    body:new URLSearchParams({client_id:client.client_id,client_secret:client.client_secret,refresh_token:refreshToken,grant_type:'refresh_token'})});
+  const token=await response.json();
+  if(!response.ok||!token.access_token){const error=Error(token.error_description||token.error||'OAuth refresh failed');error.code=token.error;throw error;}
+  return token;
+}
+module.exports={authorize,refresh,loopback};

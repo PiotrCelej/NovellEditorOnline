@@ -6,7 +6,7 @@ const SCOPE='https://www.googleapis.com/auth/drive.file';
 const quote=value=>String(value).replace(/\\/g,'\\\\').replace(/'/g,"\\'");
 export class DriveError extends Error{constructor(message,code){super(message);this.code=code;}}
 export class Drive{
-  constructor(){this.token=null;this.expires=0;this.user=null;this.loading=null;}
+  constructor(){this.token=null;this.expires=0;this.user=null;this.loading=null;this.session=0;}
   get connected(){return !!this.token && Date.now()<this.expires;}
   loadIdentity(){
     if(isNative)return Promise.resolve();
@@ -19,11 +19,13 @@ export class Drive{
     });return this.loading;
   }
   async connect(clientId){
+    this.session++;this.token=null;this.user=null;
     if(!navigator.onLine)throw new DriveError(t('drive.offlineConnect'),'offline');
     if(isNative){
       const response=await nativeRequest('oauthConnect',{clientId});
+      this.persistent=response.persistent;
       this.token=response.access_token;this.expires=Date.now()+(Number(response.expires_in||3600)-60)*1000;
-      this.user=(await this.request('/about?fields=user(permissionId,displayName,emailAddress)')).user;return this.user;
+      return this.identify();
     }
     if(!clientId.trim().endsWith('.apps.googleusercontent.com'))throw new Error(t('drive.invalidClient'));
     await this.loadIdentity();
@@ -33,10 +35,20 @@ export class Drive{
         error_callback:()=>reject(new DriveError(t('drive.popupClosed'),'auth'))});
       client.requestAccessToken({prompt:'select_account'});
     });
-    this.user=(await this.request('/about?fields=user(permissionId,displayName,emailAddress)')).user;
-    return this.user;
+    return this.identify();
   }
-  disconnect(){if(isNative&&this.token)nativeRequest('oauthDisconnect',{token:this.token}).catch(()=>{});else if(this.token && window.google?.accounts?.oauth2)google.accounts.oauth2.revoke(this.token,()=>{});this.token=null;this.expires=0;this.user=null;}
+  async identify(){try{this.user=(await this.request('/about?fields=user(permissionId,displayName,emailAddress)')).user;return this.user;}catch(error){this.token=null;this.user=null;throw error;}}
+  async restore(clientId,account){
+    if(this.connected)return true;
+    if(!isNative||!navigator.onLine)return false;
+    const response=await nativeRequest('oauthRestore',{clientId});
+    if(!response?.access_token)return false;
+    this.session++;this.token=response.access_token;this.expires=Date.now()+(Number(response.expires_in||3600)-60)*1000;
+    await this.identify();
+    if(account&&this.user.permissionId!==account){this.token=null;this.user=null;throw new DriveError(t('drive.wrongAccount'),'account');}
+    return true;
+  }
+  async disconnect(){const token=this.token;this.session++;this.token=null;this.expires=0;this.user=null;if(isNative)await nativeRequest('oauthDisconnect',{token});else if(token && window.google?.accounts?.oauth2)google.accounts.oauth2.revoke(token,()=>{});}
   async request(path,options={},upload=false){
     if(!navigator.onLine)throw new DriveError(t('drive.offlineRequest'),'offline');
     if(!this.connected)throw new DriveError(t('drive.reconnect'),'auth');
@@ -53,7 +65,7 @@ export class Drive{
   async folder(name,parent,properties){return this.request('/files?fields=id,name',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,mimeType:'application/vnd.google-apps.folder',...(parent?{parents:[parent]}:{}),appProperties:properties})});}
   async heads(folderId){
     const revisions=await this.list(`'${quote(folderId)}' in parents and mimeType = 'application/vnd.google-apps.folder' and appProperties has { key='complete' and value='1' }`);
-    const parents=new Set(revisions.map(r=>r.appProperties?.parent).filter(Boolean));return revisions.filter(r=>!parents.has(r.id)).sort((a,b)=>b.createdTime.localeCompare(a.createdTime));
+    const parents=new Set(revisions.flatMap(r=>Object.entries(r.appProperties||{}).filter(([key])=>key==='parent'||/^merge\d+$/.test(key)).map(([,value])=>value)).filter(Boolean));return revisions.filter(r=>!parents.has(r.id)).sort((a,b)=>b.createdTime.localeCompare(a.createdTime));
   }
   async readRevision(rootId,revision){
     const files=await this.list(`'${quote(revision.id)}' in parents`);
@@ -69,23 +81,26 @@ export class Drive{
     const body=new Blob([`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n`,JSON.stringify(metadata),`\r\n--${boundary}\r\nContent-Type: ${type}\r\n\r\n`,entry.bytes??entry.text,`\r\n--${boundary}--`]);
     return this.request('/files?uploadType=multipart&fields=id',{method:'POST',headers:{'Content-Type':`multipart/related; boundary=${boundary}`},body},true);
   }
-  async sync(input){
+  async sync(input,{onBinding=async()=>{}}={}){
     const project=clone(input);
     if(project.drive?.account && project.drive.account!==this.user?.permissionId)throw new DriveError(t('drive.wrongAccount'),'account');
     let folderId=project.drive?.folderId;
-    if(!folderId){const folder=await this.folder(`Atrament · ${project.title}`,null,{atramentProject:'1',projectId:project.id});folderId=folder.id;project.drive={folderId,headId:null,savedRevision:-1,account:this.user.permissionId};}
+    if(!folderId){const folder=await this.folder(`Atrament · ${project.title}`,null,{atramentProject:'1',projectId:project.id});folderId=folder.id;project.drive={folderId,headId:null,savedRevision:-1,account:this.user.permissionId};await onBinding(clone(project.drive));}
     const heads=await this.heads(folderId);
-    if(heads.length>1 || (heads.length===1 && heads[0].id!==project.drive.headId)){
+    const resolving=heads.length>1&&Array.isArray(project.drive.resolveHeads)&&heads.length===project.drive.resolveHeads.length&&heads.every(head=>project.drive.resolveHeads.includes(head.id));
+    if(!resolving&&(heads.length>1 || (heads.length===1 && heads[0].id!==project.drive.headId))){
       if(heads.length===1 && project.revision===project.drive.savedRevision)return {kind:'download',project:await this.readRevision(folderId,heads[0])};
       return {kind:'conflict',heads,folderId};
     }
     if(heads.length===0 && project.drive.headId)throw new DriveError(t('drive.missingRevision'),'missing');
-    if(project.revision===project.drive.savedRevision)return {kind:'unchanged',binding:project.drive};
+    if(project.revision===project.drive.savedRevision&&!resolving)return {kind:'unchanged',binding:project.drive};
     // Immutable snapshots: upload all files, then publish the complete marker.
     // Concurrent saves become separate retained branches, never an overwritten file.
-    const revision=await this.folder(new Date().toISOString().replace(/[:.]/g,'-'),folderId,{parent:project.drive.headId||'',complete:'0'});
+    if(resolving&&heads.length>29)throw new DriveError(t('drive.tooManyBranches'),'conflict');
+    const parents={parent:project.drive.headId||'',...(resolving?Object.fromEntries(heads.filter(head=>head.id!==project.drive.headId).map((head,index)=>['merge'+index,head.id])):{})};
+    const revision=await this.folder(new Date().toISOString().replace(/[:.]/g,'-'),folderId,{...parents,complete:'0'});
     for(const entry of projectEntries(project))await this.uploadEntry(revision.id,entry);
-    await this.request(`/files/${revision.id}?fields=id`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({appProperties:{parent:project.drive.headId||'',complete:'1'}})});
+    await this.request(`/files/${revision.id}?fields=id`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({appProperties:{...parents,complete:'1'}})});
     return {kind:'upload',binding:{folderId,headId:revision.id,savedRevision:project.revision,account:this.user.permissionId}};
   }
 }

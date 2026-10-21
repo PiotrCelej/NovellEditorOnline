@@ -4,7 +4,7 @@ Wersja dla Ubuntu 22.04/24.04+ i Debian 12+ z pulpitem graficznym, architektura 
 
 ## Instalacja
 
-Umieść `atrament_1.0.1_amd64.deb` obok `install.sh`, otwórz terminal w tym katalogu i uruchom:
+Umieść `atrament_1.1.0_amd64.deb` obok `install.sh`, otwórz terminal w tym katalogu i uruchom:
 
 ```sh
 sh install.sh
@@ -13,7 +13,7 @@ sh install.sh
 Lub bez skryptu:
 
 ```sh
-sudo apt install ./atrament_1.0.1_amd64.deb
+sudo apt install ./atrament_1.1.0_amd64.deb
 ```
 
 Uruchom **Atrament** z menu aplikacji albo poleceniem `atrament`. Instalacja używa administratora; samą aplikację uruchamiaj jako zwykły użytkownik. Silnik i aplikacja trafiają do `/opt/atrament`. Standardowy pomocnik piaskownicy Chromium jest własnością root i ma uprawnienia 4755 w katalogu niezapisywalnym przez użytkowników. Piaskownica pozostaje włączona. Pakiet nie obsługuje instalacji na ARM ani innych menedżerów pakietów.
@@ -32,6 +32,8 @@ Aktualizację instaluje się ponownie przez `apt install ./nowy-pakiet.deb`. Dan
 
 W dotychczasowym projekcie Google Cloud włącz Drive API, dodaj klienta OAuth **Desktop app** i pobierz JSON. W aplikacji wybierz **Ustawienia → Wczytaj konfigurację Google OAuth…**, następnie **Połącz Google Drive** i miejsce zapisu **To urządzenie + Google Drive**. Logowanie otwiera systemową przeglądarkę z powrotem przez `127.0.0.1`, PKCE oraz kontrolą `state`. Zapis i konflikty działają jak w wersji Windows; Whiteboard i oryginalne załączniki wchodzą do każdej wersji.
 
-Wszystkie platformy powinny korzystać z klientów w tym samym projekcie Google Cloud. Nie jest potrzebny publiczny serwer ani domena. Token jest tylko w pamięci i wymaga ponownego połączenia po restarcie. Więcej: [Google OAuth dla aplikacji komputerowych](https://developers.google.com/identity/protocols/oauth2/native-app).
+Wszystkie platformy powinny korzystać z tego samego konta i klientów w tym samym projekcie Google Cloud. Nie jest potrzebny publiczny serwer ani domena. Od 1.1.0 sesja jest odnawiana automatycznie. Refresh token jest szyfrowany przez systemowy magazyn GNOME Keyring lub KWallet i zapisany jako `drive-session.enc` w katalogu danych aplikacji. Magazyn musi być dostępny i odblokowany w sesji użytkownika. Bez niego aplikacja działa z sesją do zamknięcia i prosi o ponowne połączenie po restarcie; nie zapisuje tokena jawnym tekstem. W środowisku GNOME/Debian możesz zainstalować `gnome-keyring` i `libsecret-1-0`, a następnie zalogować się ponownie do sesji graficznej. Po aktualizacji starszego wydania połącz Google raz, aby udzielić zgody na odnowienie sesji. Więcej: [Google OAuth dla aplikacji komputerowych](https://developers.google.com/identity/protocols/oauth2/native-app) i [systemowe szyfrowanie Electron](https://www.electronjs.org/docs/latest/api/safe-storage).
+
+Bieżący projekt sprawdzamy przy starcie, co 30 sekund, po powrocie internetu i po powrocie do okna. Zmiany wysyłamy po 5 sekundach przerwy w pisaniu; Zapisz / Ctrl+S synchronizuje natychmiast. Na drugim komputerze wybierz projekt z Drive jeden raz. Nowsza wersja z chmury jest zapisywana lokalnie z kopią poprzedniej pracy w historii; nowsza lokalna trafia do chmury. Niezależne zmiany powodują konflikt z wyborem wersji. Przed zmianą urządzenia poczekaj na **Zsynchronizowano**. Synchronizacja wymaga uruchomionej aplikacji i obejmuje otwarty projekt. [Pełny opis](../../README.md#konfiguracja-google-drive).
 
 Pakiet został złożony na Windows z oficjalnego środowiska Linux. Kontrola struktury pakietu nie zastępuje testu uruchomienia na docelowym Linuxie.
