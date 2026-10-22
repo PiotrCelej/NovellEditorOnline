@@ -92,10 +92,19 @@ def run_interface_checks(page, context, artifacts):
     page.wait_for_function("()=>document.querySelector('#editor-chrome').getBoundingClientRect().top>=-1")
     assert page.locator('#focus-reveal').get_attribute('aria-expanded') == 'true'
     page.screenshot(path=str(artifacts / 'focus-tools.png'))
+    assert page.locator('#focus-exit-button').inner_text().endswith('Exit fullscreen')
+    page.locator('#focus-exit-button').click()
+    page.wait_for_function("()=>!document.querySelector('#app').classList.contains('focus-mode') && !document.fullscreenElement")
+    assert page.locator('#sidebar').is_visible()
+    assert page.locator('.statusbar').is_visible()
+    assert page.locator('#focus-exit-button').is_hidden()
+    page.locator('#focus-button').click()
+    page.mouse.move(100, 1)
+    page.wait_for_function("()=>document.querySelector('#editor-chrome').getBoundingClientRect().top>=-1")
     page.locator('#editor').click()
     page.wait_for_function("()=>document.querySelector('#editor-chrome').getBoundingClientRect().bottom<=1")
     # Keyboard access reveals the hidden tools without needing a mouse.
-    page.locator('#focus-button').focus()
+    page.locator('#focus-exit-button').focus()
     page.wait_for_function("()=>document.querySelector('#editor-chrome').getBoundingClientRect().top>=-1")
     page.keyboard.press('Enter')
     page.wait_for_function("()=>!document.querySelector('#app').classList.contains('focus-mode') && !document.fullscreenElement")
@@ -109,7 +118,7 @@ def run_interface_checks(page, context, artifacts):
     assert page.locator('#focus-reveal').get_attribute('aria-expanded') == 'true'
     page.mouse.move(100, 1)
     page.wait_for_function("()=>document.querySelector('#editor-chrome').getBoundingClientRect().top>=-1")
-    page.locator('#focus-button').click()
+    page.locator('#focus-exit-button').click()
     page.evaluate('()=>{delete document.documentElement.requestFullscreen;}')
     page.wait_for_function("()=>!document.querySelector('#app').classList.contains('focus-mode')")
     # The browser leaving fullscreen must restore the normal application layout.

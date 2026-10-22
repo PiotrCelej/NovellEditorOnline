@@ -46,6 +46,40 @@ final class ScrivenerFiles {
         for(JSONObject entry:entries(id).values()){byte[] data=bytes(Uri.parse(entry.getString("uri")));total+=data.length;if(total>100L*1024*1024)throw new IOException("Scrivener folder exceeds 100 MB");files.put(new JSONObject().put("name",entry.getString("name")).put("modifiedTime",entry.get("modifiedTime")).put("base64",Base64.encodeToString(data,Base64.NO_WRAP)));}
         return new JSONObject().put("bindingId",id).put("label","Scrivener").put("files",files);
     }
+    private LinkedHashMap<String,JSONObject> projectChildren(Uri parent)throws Exception{
+        Uri children=DocumentsContract.buildChildDocumentsUriUsingTree(parent,DocumentsContract.getDocumentId(parent));LinkedHashMap<String,JSONObject> result=new LinkedHashMap<>();
+        String[] columns={DocumentsContract.Document.COLUMN_DOCUMENT_ID,DocumentsContract.Document.COLUMN_DISPLAY_NAME,DocumentsContract.Document.COLUMN_MIME_TYPE,DocumentsContract.Document.COLUMN_SIZE};
+        try(Cursor cursor=activity.getContentResolver().query(children,columns,null,null,null)){
+            if(cursor==null)throw new IOException("Cannot read Scrivener project");
+            while(cursor.moveToNext()){
+                String name=cursor.getString(1);if(name==null||name.indexOf('/')>=0||name.indexOf('\\')>=0||result.containsKey(name)||result.size()>=10000)throw new IOException("Invalid Scrivener project entries");
+                result.put(name,new JSONObject().put("uri",DocumentsContract.buildDocumentUriUsingTree(parent,cursor.getString(0)).toString()).put("directory",DocumentsContract.Document.MIME_TYPE_DIR.equals(cursor.getString(2))).put("size",cursor.getLong(3)));
+            }
+        }
+        return result;
+    }
+    private Uri projectDirectory(LinkedHashMap<String,JSONObject> entries,String name)throws Exception{
+        JSONObject entry=entries.get(name);if(entry==null||!entry.getBoolean("directory"))throw new IOException("Select a .scriv folder with Files/Data and a .scrivx file");return Uri.parse(entry.getString("uri"));
+    }
+    private void projectFile(JSONArray files,JSONObject entry,String name,long[] total)throws Exception{
+        if(entry.getLong("size")>10L*1024*1024||files.length()>=2000)throw new IOException("Scrivener project exceeds limits");
+        byte[] data=bytes(Uri.parse(entry.getString("uri")));total[0]+=data.length;if(total[0]>100L*1024*1024)throw new IOException("Scrivener project exceeds 100 MB");
+        files.put(new JSONObject().put("name",name).put("base64",Base64.encodeToString(data,Base64.NO_WRAP)));
+    }
+    JSONObject readProject(Uri tree)throws Exception{
+        if(tree==null)throw new IOException("Missing Scrivener folder");
+        Uri root=DocumentsContract.buildDocumentUriUsingTree(tree,DocumentsContract.getTreeDocumentId(tree));LinkedHashMap<String,JSONObject> entries=projectChildren(root);JSONArray files=new JSONArray();long[] total={0};String label=null;
+        for(Map.Entry<String,JSONObject> entry:entries.entrySet())if(!entry.getValue().getBoolean("directory")&&entry.getKey().toLowerCase(Locale.ROOT).endsWith(".scrivx")){
+            if(label!=null)throw new IOException("Select a folder containing exactly one .scrivx file");label=entry.getKey();projectFile(files,entry.getValue(),entry.getKey(),total);
+        }
+        if(label==null)throw new IOException("Select a .scriv folder containing a .scrivx file");
+        Uri data=projectDirectory(projectChildren(projectDirectory(entries,"Files")),"Data");
+        for(Map.Entry<String,JSONObject> directory:projectChildren(data).entrySet()){
+            String id=directory.getKey();if(!directory.getValue().getBoolean("directory")||!id.matches("(?i)[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}"))continue;
+            for(Map.Entry<String,JSONObject> file:projectChildren(Uri.parse(directory.getValue().getString("uri"))).entrySet())if(!file.getValue().getBoolean("directory")&&file.getKey().matches("(?i)(content\\.rtf|synopsis\\.txt|notes\\.rtf)"))projectFile(files,file.getValue(),"Files/Data/"+id+"/"+file.getKey(),total);
+        }
+        return new JSONObject().put("label",label).put("files",files);
+    }
     JSONObject write(String id,JSONArray operations)throws Exception{
         if(operations.length()>2000)throw new IOException("Too many files");LinkedHashMap<String,JSONObject> files=entries(id);HashSet<String> seen=new HashSet<>();ArrayList<byte[]> outputs=new ArrayList<>(),originals=new ArrayList<>();ArrayList<Uri> uris=new ArrayList<>();long total=0;
         for(int i=0;i<operations.length();i++){

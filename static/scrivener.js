@@ -31,6 +31,41 @@ export async function decodeFiles(files){
   return result.sort((a,b)=>a.name.localeCompare(b.name,'pl',{numeric:true}));
 }
 export const sourceTitle=name=>name.replace(/\.txt$/i,'').replace(/^\d+[ ._-]+/,'').replace(/\s*\[\d+\]$/,'').trim().slice(0,150)||name.slice(0,150);
+export const mappingNodes=project=>project.nodes.filter(node=>['part','chapter','scene','folder'].includes(node.type));
+export function suggestScrivenerMapping(project,files){
+  const nodes=mappingNodes(project),chosen=new Map(),used=new Set(),available=new Set(files.map(file=>file.name));
+  const titleKey=text=>text.normalize('NFKC').toLocaleLowerCase('pl').replace(/[^\p{L}\p{N}]/gu,'');
+  const textKey=text=>normalText(text).replace(/\s+/g,' ').trim();
+  const sources=nodes.map(node=>({node,title:titleKey(node.title),text:textKey(project.files[node.fileId]?.text||'')}));
+  const targets=files.map(file=>({file,title:titleKey(sourceTitle(file.name)),text:textKey(file.text)}));
+  // Retain confirmed identities when changing the mapping. Never infer by order.
+  for(const entry of project.scrivener?.entries||[])if(nodes.some(node=>node.id===entry.nodeId)&&available.has(entry.name)&&!used.has(entry.name)){
+    chosen.set(entry.nodeId,entry.name);used.add(entry.name);
+  }
+  function match(key){
+    const left=new Map(),right=new Map();
+    for(const source of sources){if(chosen.has(source.node.id))continue;const value=key(source);if(value){const group=left.get(value)||[];group.push(source);left.set(value,group);}}
+    for(const target of targets){if(used.has(target.file.name))continue;const value=key(target);if(value){const group=right.get(value)||[];group.push(target);right.set(value,group);}}
+    for(const [value,group] of left){const candidates=right.get(value);if(group.length===1&&candidates?.length===1){chosen.set(group[0].node.id,candidates[0].file.name);used.add(candidates[0].file.name);}}
+  }
+  match(item=>item.text?JSON.stringify([item.title,item.text]):null);
+  match(item=>item.title);
+  match(item=>item.text);
+  return nodes.map(node=>({nodeId:node.id,name:chosen.get(node.id)||null}));
+}
+export function createScrivenerMapping(project,files,choices){
+  const nodes=mappingNodes(project),byId=new Map(nodes.map(node=>[node.id,node])),names=new Set(files.map(file=>file.name)),seenNodes=new Set(),seenNames=new Set(),entries=[];
+  if(!Array.isArray(choices)||choices.length!==nodes.length)throw new Error(t('scrivener.mappingIncomplete'));
+  for(const choice of choices){
+    const node=byId.get(choice.nodeId);if(!node||seenNodes.has(node.id))throw new Error(t('scrivener.mappingInvalid'));seenNodes.add(node.id);
+    if(choice.name===null)continue;
+    if(typeof choice.name!=='string'||!names.has(choice.name))throw new Error(t('scrivener.mappingIncomplete'));
+    if(seenNames.has(choice.name))throw new Error(t('scrivener.mappingDuplicate'));seenNames.add(choice.name);
+    entries.push({name:choice.name,nodeId:node.id,fileId:node.fileId||null,role:node.type});
+  }
+  if(!entries.length)throw new Error(t('scrivener.mappingEmpty'));
+  return {version:1,entries};
+}
 export function importScrivener(files,rows,title){
   const project=newProject(title);project.files={};project.nodes=project.nodes.filter(node=>node.type==='root');
   const root=project.nodes[0].id,ids=rows.map(()=>uid()),included=[];

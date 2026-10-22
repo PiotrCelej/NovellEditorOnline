@@ -16,6 +16,8 @@ from whiteboard_checks import run_whiteboard_checks
 from native_bridge_checks import run_native_bridge_checks
 from sync_checks import run_sync_checks
 from scrivener_checks import run_scrivener_checks
+from scrivener_project_checks import run_scrivener_project_checks
+from scrivener_mapping_checks import run_scrivener_mapping_checks
 from playwright.sync_api import sync_playwright
 
 
@@ -249,6 +251,8 @@ def main():
             run_native_bridge_checks(browser, url, artifacts)
             run_sync_checks(browser, url)
             run_scrivener_checks(browser, url)
+            run_scrivener_project_checks(browser, url)
+            run_scrivener_mapping_checks(browser, url)
             # A long project must scroll inside the sidebar, independently of the scene.
             page.evaluate('''async () => {
                 const {getState}=await import('/static/storage.js');

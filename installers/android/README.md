@@ -36,7 +36,11 @@ Po cofnięciu dostępu do folderu aplikacja zgłasza błąd, zachowując prywatn
 
 ## Scrivener (od 1.2.0)
 
-W lewym panelu wybierz **Scrivener**. Import i ponowne powiązanie folderu korzystają z systemowego wyboru katalogu oraz trwałej zgody SAF. Wszystkie pliki TXT można sklasyfikować w jednym panelu; **Zapisz pliki Scrivener** aktualizuje istniejące dokumenty pod oryginalnymi nazwami, po zatwierdzeniu różnic. Osobne menu Drive pozwala porównać lokalny folder synchronizacyjny z wybranym folderem zdalnym i zatwierdzić każdą zmianę. Nowe pliki nie są tworzone na Drive. [Pełna instrukcja i dodatkowa zgoda Google](../../docs/SCRIVENER.md).
+Opcja **Scrivener → Importuj z projektu Scrivener** odczytuje cały katalog `.scriv` z plikiem `.scrivx` i `Files/Data`. Wskaż go w systemowym wyborze folderu, sprawdź strukturę i utwórz nowy projekt Atramentu ze scenami, bohaterami i miejscami. Odczytywane są również opisy `synopsis.txt`. Import nie zmienia źródła; tekst RTF jest przenoszony bez formatowania. Folder musi być dostępny na urządzeniu w całości.
+
+Po takim imporcie **Zapisz pliki Scrivener** i synchronizacja plików Scrivenera z Drive działają po powiązaniu z folderem TXT. Przy pierwszym użyciu wskaż ten folder w systemowym wyborze katalogu i potwierdź, która scena lub element struktury odpowiada któremu plikowi. Możesz poprawić propozycje i wybrać **Pomiń** dla elementów bez pliku. Powiązania są zapamiętywane; zmienisz je poleceniem **Scrivener → Zmień mapowanie plików TXT Scrivenera…**. Potwierdzenie mapowania nie zapisuje jeszcze tekstów do źródła.
+
+Import folderu synchronizacyjnego TXT i jego ponowne powiązanie korzystają z systemowego wyboru katalogu oraz trwałej zgody SAF. Wszystkie pliki TXT można sklasyfikować w jednym panelu; **Zapisz pliki Scrivener** aktualizuje istniejące dokumenty pod oryginalnymi nazwami, po zatwierdzeniu różnic. Osobne menu Drive pozwala porównać lokalny folder synchronizacyjny z wybranym folderem zdalnym i zatwierdzić każdą zmianę. Nowe pliki nie są tworzone na Drive. [Pełna instrukcja i dodatkowa zgoda Google](../../docs/SCRIVENER.md).
 
 ## Google Drive
 

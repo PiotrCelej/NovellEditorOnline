@@ -143,7 +143,7 @@ function renderSync(){
   const enabled=settings.destination==='drive';$('#sync-status').textContent=syncing?t('sync.busy'):!enabled?t('sync.local'):!navigator.onLine?t('sync.offline'):syncConflict===project.id?t('sync.conflict'):!drive.connected?t('sync.connect'):project.drive?.savedRevision===project.revision?t('sync.done'):t('sync.pending');
   $('#network-badge').innerHTML=`<i></i> ${navigator.onLine?t('network.local'):t('network.offline')}`;
 }
-function renderAll(){renderSidebar();renderDocument();renderSync();document.querySelectorAll('.scrivener-controls [data-action="scrivener-save"]').forEach(button=>button.disabled=!project.scrivener?.entries.length);}
+function renderAll(){renderSidebar();renderDocument();renderSync();document.querySelectorAll('.scrivener-controls [data-action="scrivener-save"]').forEach(button=>button.disabled=!scrivener.canSync);}
 function openFile(id){if(!project.files[id])return;project.activeFile=id;renderSidebar();renderDocument();$('#app').classList.remove('sidebar-open');persist().catch(report);}
 
 function showDialog(title,body,submit){
@@ -328,6 +328,7 @@ const actions={
   'note-jump':async el=>{const note=project.notes.find(note=>note.id===el.dataset.id);if(!note?.anchor)return;if(!editor.selectAnchor(note.anchor)){note.anchor.orphaned=true;change(false);notesPanel.render();await persist();toast(t('notes.orphaned'));}},
   'save':()=>syncProject(),'highlights':async()=>{settings.highlights=!settings.highlights;await saveSettings();},
   'focus':()=>focusMode.toggle(),
+  'focus-exit':()=>focusMode.exit(),
   'copy':()=>clipboard(false),'cut':()=>clipboard(true),'paste':()=>pasteAtCursor(),
   'zoom-in':()=>setTextZoom(settings.zoom+10),'zoom-out':()=>setTextZoom(settings.zoom-10),'zoom-reset':()=>setTextZoom(100),
   'connect':async el=>{if(syncing)throw new Error(t('sync.alreadyBusy'));el.disabled=true;try{settings.clientId=$('#setting-client').value.trim();await saveSettings();await drive.connect(settings.clientId);settings.destination='drive';settings.driveAccount=drive.user.permissionId;settings.driveScope=drive.scope;authRequired=false;syncConflict=null;discoveryShown=false;syncRetryAt=0;await saveSettings();$('#dialog').close();toast(t('drive.connectedToast'));await syncProject({discover:true});if(drive.persistent===false)notice(t('drive.sessionOnly'));}finally{if(el.isConnected)el.disabled=false;}},

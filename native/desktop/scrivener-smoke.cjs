@@ -2,6 +2,7 @@
 const fs=require('node:fs/promises'),path=require('node:path'),assert=require('node:assert/strict'),crypto=require('node:crypto');
 const {dialog}=require('electron');
 const {ScrivenerStore}=require('./scrivener-store.cjs');
+const {readScrivenerProject}=require('./scrivener-project.cjs');
 const hash=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
 async function run(window,store,directory,wait){
   const source=path.join(directory,'Scrivener fixture'),privateRoot=path.join(directory,'scrivener-test-data');await fs.mkdir(source);
@@ -34,6 +35,24 @@ async function run(window,store,directory,wait){
     assert.equal((await fs.stat(path.join(source,'1 Akt [0].txt'))).size,0);
     await window.webContents.reload();await wait(window,"document.querySelector('#app')?.getAttribute('aria-busy')==='false' && document.querySelector('.scrivener-controls [data-action=scrivener-save]')?.disabled===false");
     assert.equal((await store.getState({key:'project'})).scrivener.entries[2].name,sceneName);
+    const projectSource=path.join(directory,'Novel.scriv'),ids=Array.from({length:7},()=>crypto.randomUUID().toUpperCase());
+    await fs.mkdir(path.join(projectSource,'Files','Data'),{recursive:true});
+    const item=(i,title,type,children='')=>`<BinderItem UUID="${ids[i]}" Type="${type}"><Title>${title}</Title><Children>${children}</Children></BinderItem>`;
+    const manifest='<ScrivenerProject><Binder>'+item(0,'Manuscript','DraftFolder',item(1,'Część I','Folder',item(2,'Rozdział 1','Folder',item(3,'Scena','Text'))))+item(4,'Characters','Folder',item(5,'Zuri - dziecko','Text'))+item(6,'Places','Folder')+'</Binder></ScrivenerProject>';
+    await fs.writeFile(path.join(projectSource,'Novel.scrivx'),manifest);
+    for(const [i,text] of [[3,'Scena z projektu'],[5,'Zuri']]){await fs.mkdir(path.join(projectSource,'Files','Data',ids[i]));await fs.writeFile(path.join(projectSource,'Files','Data',ids[i],'content.rtf'),`{\\rtf1\\ansi ${text}}`);}
+    await fs.writeFile(path.join(projectSource,'Files','Data',ids[5],'synopsis.txt'),'Bohaterka z krótkiego opisu.');
+    const read=await readScrivenerProject(projectSource);assert.equal(read.files.length,4);assert.equal(read.label,'Novel.scriv');
+    const sourceHashes=read.files.map(file=>[file.name,hash(Buffer.from(file.base64,'base64'))]);
+    dialog.showOpenDialog=async()=>({canceled:false,filePaths:[projectSource]});
+    await window.webContents.executeJavaScript("document.querySelector('[data-action=scrivener-menu]').click();document.querySelector('[data-action=scrivener-project-import]').click()");
+    await wait(window,"document.querySelector('[name=scrivenerProjectTitle]')!==null");
+    await window.webContents.executeJavaScript("document.querySelector('#dialog form').requestSubmit()");
+    await wait(window,"!document.querySelector('#dialog').open");
+    const imported=await store.getState({key:'project'});assert.equal(imported.nodes.length,4);assert.equal(imported.characters[0].name,'Zuri');assert.equal(imported.characters[0].description,'Bohaterka z krótkiego opisu.');assert.equal(Object.hasOwn(imported,'scrivener'),false);
+    for(const [name,digest] of sourceHashes)assert.equal(hash(await fs.readFile(path.join(projectSource,...name.split('/')))),digest);
+    await window.webContents.reload();await wait(window,"document.querySelector('#app')?.getAttribute('aria-busy')==='false'");
+    assert.equal((await store.getState({key:'project'})).characters[0].name,'Zuri');
   }finally{dialog.showOpenDialog=originalPicker;}
 }
 module.exports={run};

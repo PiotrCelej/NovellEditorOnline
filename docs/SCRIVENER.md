@@ -1,8 +1,35 @@
-# Pliki synchronizacyjne Scrivenera — Atrament 1.2.0
+# Projekty i pliki synchronizacyjne Scrivenera — Atrament
 
-Opcje **Scrivener** i **Zapisz pliki Scrivener** są w lewym panelu. Obsługujemy płaski folder synchronizacji z plikami `.txt`, nie wewnętrzny projekt `.scriv` ani pliki RTF. Podfoldery nie są przeszukiwane. Przekazane przykłady znajdują się w `installers/Scrivener_files`.
+Opcje **Scrivener** i **Zapisz pliki Scrivener** są w lewym panelu. Menu obsługuje dwa rodzaje importu: cały projekt `.scriv` oraz płaski folder synchronizacyjny `.txt`. Przykłady TXT znajdują się w `installers/Scrivener_files`.
 
-## Pierwszy import
+## Import całego projektu Scrivenera
+
+1. Wybierz **Scrivener → Importuj z projektu Scrivener** i wskaż katalog `.scriv`, zawierający jeden plik `.scrivx` oraz `Files/Data` (format projektu Scrivener 3). Na Androidzie katalog musi być dostępny w systemowym wyborze folderu; skopiuj cały projekt na urządzenie.
+2. Sprawdź tytuł, strukturę i liczbę scen, bohaterów oraz miejsc. Zachowujemy kolejność i wszystkie poziomy zagnieżdżenia. Foldery zawierające inne foldery otrzymują propozycję **Akt / część**, pozostałe — **Rozdział**. W podglądzie możesz zmienić je na część, rozdział lub zwykły folder. Dokumenty tekstowe trafiają do scen, również gdy są puste. Tekst zapisany bezpośrednio w folderze także jest zachowywany.
+3. Wybierz **Utwórz nowy projekt**. Dotychczasowy projekt zostaje zapisany i zachowany w historii. Import otrzymuje nowe identyfikatory oraz własne pliki Atramentu.
+
+Strukturę odczytujemy z `Binder` w `.scrivx`, a teksty z `Files/Data/<UUID>/content.rtf`. Import zachowuje tekst, polskie znaki, akapity i podziały wierszy; nie odtwarza formatowania RTF. Literalne znaki Markdown są zabezpieczane, żeby nie zmieniły znaczenia tekstu w edytorze. Osadzone obrazy, obiekty, przypisy i komentarze RTF są pomijane z uwagą w podglądzie. Brak treści dokumentu tworzy pusty wpis z uwagą, natomiast uszkodzony RTF przerywa import przed utworzeniem projektu.
+
+Bohaterów odczytujemy z głównych folderów `Characters`, `Bohaterowie` lub `Postacie`, a miejsca z `Places`, `Locations`, `Miejsca` lub `Lokacje`, wraz z podfolderami. Opisy łączą treść karty, `synopsis.txt` i ewentualny `notes.rtf`; puste pola standardowych angielskich szablonów są pomijane. Pusta karta miejsca nadal tworzy wpis z nazwą. Warianty nazwy rozdzielone ukośnikiem stają się aliasami; u postaci o dwuczłonowej nazwie dodajemy również imię. Bohaterowie zaczynają w grupie **Drugoplanowi** — podział można zmienić na ich kartach. Import zachowuje źródłowe informacje, także robocze i niespójne z powieścią; nie uzgadnia samodzielnie fabuły. Synopsis i notatki dokumentów manuskryptu trafiają do notatek przypisanych do pliku.
+
+Kosz, materiały badawcze, szablony i pozostałe foldery spoza manuskryptu oraz kart nie są importowane. Nie przeszukujemy `Snapshots`. Limity: 2000 odczytywanych plików, 10 MB na plik, 100 MB łącznie; zbyt głęboka lub niepoprawna struktura jest odrzucana.
+
+Odczyt jest jednorazowy i nie zmienia źródła. Import projektu `.scriv` nie tworzy powiązania do zapisu RTF ani synchronizacji plików wewnętrznych. Funkcje **Zapisz pliki Scrivener** i **Synchronizacja plików Scrivener z Drive** dotyczą folderu TXT opisanego poniżej. Na komputerze i Androidzie używamy natywnego wyboru katalogu; w przeglądarce wymagane jest `showDirectoryPicker`, np. Chrome/Edge przez HTTPS lub localhost, ze zgodą tylko na odczyt.
+
+## Powiązanie importowanego projektu z plikami TXT
+
+Po imporcie całego `.scriv` możesz korzystać z tego samego zapisu i synchronizacji TXT co po imporcie folderu synchronizacyjnego. Działa to również dla projektów zaimportowanych wcześniejszą wersją Atramentu oraz innych projektów bez powiązań TXT.
+
+1. Wybierz **Zapisz pliki Scrivener** lub **Scrivener → Synchronizacja plików Scrivener z Drive…**. Jeżeli projekt nie ma jeszcze mapowania, Atrament poprosi najpierw o lokalny folder zawierający istniejące pliki TXT. Możesz też zacząć od **Scrivener → Powiąż sceny z plikami TXT Scrivenera…**.
+2. W tabeli **Potwierdź mapowanie plików TXT Scrivenera** sprawdź, która scena, część, rozdział lub folder odpowiada któremu plikowi. Ścieżki w strukturze pozwalają rozróżnić powtarzające się tytuły. Propozycje powstają na podstawie tytułów i treści; nie przypisujemy plików tylko według kolejności. Niejednoznaczne dopasowania wymagają wyboru użytkownika.
+3. Wybierz dokładną nazwę z listy lub wpisz ją. Dla elementu bez odpowiednika, np. nowej sceny nieobecnej w eksporcie, wybierz **Pomiń**. Każdy element musi mieć decyzję, a każdy plik TXT może zostać przypisany tylko raz. Rozwijane porównanie pokazuje **−** tekst TXT i **+** tekst Atramentu.
+4. Wybierz **Potwierdź mapowanie**. Zatwierdzenie zapamiętuje tożsamości i folder, bez zapisywania tekstów do TXT. Zmienione w międzyczasie pliki wymagają ponownego porównania. Następnie pojawia się zwykły podgląd zapisu lub konfiguracja synchronizacji Drive, zależnie od wybranego wcześniej polecenia.
+
+Kolejne zapisy i synchronizacje korzystają z zapamiętanego mapowania. Oryginalne nazwy pozostają stałe po zmianie tytułu lub przeniesieniu sceny w Atramencie. **Scrivener → Zmień mapowanie plików TXT Scrivenera…** pozwala ponownie wybrać folder, poprawić przypisania i uwzględnić nowe sceny, jeśli mają już pliki docelowe. **Wskaż folder Scrivenera na tym urządzeniu…** przywraca dostęp do plików o zapamiętanych nazwach na kolejnym urządzeniu.
+
+Mapowanie jest częścią projektu, eksportu ZIP i wersji synchronizowanych z Drive; dostęp do lokalnego folderu jest ustawieniem urządzenia. Karty bohaterów i miejsc pozostają w projekcie Atramentu, nie trafiają do plików scen. Nie tworzymy brakujących TXT, nie zmieniamy nazw i nie zapisujemy do wewnętrznych plików `.scriv`. Pozostałe zasady zapisu, kopii oraz synchronizacji Drive opisano poniżej.
+
+## Import folderu synchronizacyjnego TXT
 
 1. Wybierz **Scrivener → Importuj pliki Scrivener…** i wskaż folder synchronizacyjny.
 2. W jednym panelu określ typ **każdego** pliku: **Akt / część**, **Rozdział**, **Scena** lub **Pomiń**. Przycisk **Uzupełnij propozycje typów** proponuje sceny dla niepustych plików i elementy struktury dla pustych. Możesz zmienić wszystkie propozycje; pusty plik również może być sceną.
