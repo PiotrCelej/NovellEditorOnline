@@ -1,7 +1,71 @@
 ATRAMENT — OPIS ZMIAN I KONTEKST DLA AGENTA AI
-Aktualizacja: 2026-10-21
+Aktualizacja: 2026-10-22
 Kodowanie: UTF-8
-Wersje: Windows/Linux/Android 1.1.0; cache PWA atrament-shell-v9.
+Wersje: Windows/Linux/Android 1.2.0; Android versionCode=3; cache PWA atrament-shell-v10.
+
+2026-10-22 — 1.2.0: IMPORT I SYNCHRONIZACJA PLIKÓW SCRIVENERA
+
+- Lewy panel: Scrivener oraz Zapisz pliki Scrivener. Import wskazanego
+  płaskiego folderu TXT wymaga klasyfikacji wszystkich plików w jednym panelu
+  (akt/część, rozdział, scena, pomiń). Można zmienić tytuły i rodziców;
+  puste pliki mogą być scenami. Sugestie trzeba zaakceptować przy imporcie.
+- Kolejność naturalna numerów w nazwach. Powstaje nowy projekt z własnymi
+  kopiami. Przekazane 48 plików w installers/Scrivener_files są tylko
+  odczytywane przez test; nie są źródłem danych aplikacji po instalacji.
+- project.scrivener = {version:1, entries:[{name,nodeId,fileId,role}]}.
+  To przenośne powiązanie dokładnych nazw źródłowych z identyfikatorami.
+  Walidacja odrzuca ścieżki, duplikaty i niepoprawne metadane. Usunięte
+  sceny i nowe sceny bez mapowania nie powodują usuwania/tworzenia źródeł.
+  Mapowanie jest zachowane w ZIP i zwykłej synchronizacji projektu.
+- Folder urządzenia: prywatny klucz stanu scrivener-binding:<projectId>.
+  Konfiguracja Drive: scrivener-drive:<projectId>. Ścieżki i uchwyty nie
+  trafiają do projektu. Na innym urządzeniu trzeba wskazać lokalny folder.
+- static/scrivener.js: import, kodowania, porównania, diff i adapter folderu;
+  scrivener-ui.js: klasyfikacja, zapis i zatwierdzanie planu synchronizacji;
+  scrivener-drive.js: odczyt istniejących TXT i warunkowy PATCH po ID.
+- Native desktop: ScrivenerStore w scrivener-store.cjs, natywny picker,
+  prywatne bindings, kolejka, kontrola SHA-256 przed zapisem, kopie bajtów
+  w scrivener-backups/<UUID>. Otwieranie r+ nie tworzy zaginionych plików.
+  Walidacja odrzuca traversal, brakujące pliki i dowiązania symboliczne.
+- Android: ScrivenerFiles.java i osobny picker SAF, utrwalone uprawnienia,
+  aktualizacja istniejących URI bez createDocument ani zmiany nazw. Kopie
+  bajtów w prywatnym scrivener-backups. W przeglądarce wymagany jest
+  showDirectoryPicker; trzy ostatnie zestawy kopii są w IndexedDB.
+- Zapis zwrotny wymaga zaznaczenia zmienionych plików i zatwierdzenia diffu.
+  Kodowania: UTF-8, UTF-8 BOM, UTF-16 LE/BE BOM; zachowanie oryginalnego
+  BOM i CRLF/CR/LF. Porównanie tekstu normalizuje zakończenia wierszy.
+  Limity: 2000 plików, 10 MB/pliki, 100 MB/folder. Podfoldery pomijamy.
+- Osobna synchronizacja Scrivener porównuje oryginalny folder lokalny
+  z istniejącymi plikami o tych samych nazwach na Drive. Treść identyczna
+  oznacza brak operacji niezależnie od dat. Nowsza data proponuje kierunek;
+  użytkownik może go zmienić. Równe/nieznane daty wymagają ręcznego wyboru.
+- Niezapisana edycja w kopii Atramentu blokuje dany plik do czasu użycia
+  Zapisz pliki Scrivener. Pobranie z Drive aktualizuje oryginał i kopię
+  w projekcie, a notatki do fragmentów są przeliczane przez rebaseNotes.
+- Zawsze sprawdzamy SHA-256 lokalnego pliku oraz treść i version zdalnego
+  ponownie przed zapisem. Upload PATCH używa If-Match z ETag. Brak ETag
+  lub canEdit blokuje upload. Nigdy nie wykonujemy zdalnego POST, usuwania,
+  zmiany nazwy ani nadpisywania duplikatów. Brakujące pliki są pomijane.
+- Przed uploadem tekst poprzedniej wersji Drive trafia do historii lokalnej
+  jako kopia projektu z dopiskiem Scrivener Drive. Partie nie są transakcją
+  między dyskiem a Google: po błędzie raportujemy liczbę ukończonych operacji.
+- Dostęp do dowolnego zewnętrznego folderu wymaga osobnej zgody na zakres
+  https://www.googleapis.com/auth/drive. UI wyraźnie informuje o dostępie
+  do całego Dysku. Normalne połączenie nadal używa drive.file. Desktop
+  i Android obsługują oba dozwolone zakresy; zakres jest pamiętany z sesją.
+  Nie rozszerzaj uprawnień przy zwykłym uruchomieniu aplikacji.
+- tests/scrivener_checks.py (w pełnym browser_checks.py): klasyfikacja,
+  drzewo, zapis nazw, BOM/UTF-16/CRLF, trwałość, zatwierdzenie dwóch kierunków,
+  stare podglądy lokalne/zdalne, ręczna korekta kierunku, brak POST oraz
+  14 kontroli modelu. Scrivener-smoke.cjs sprawdza rzeczywisty zapis Windows.
+- Instrukcja użytkownika i ograniczenia: docs/SCRIVENER.md. Testy Google
+  nadal używają atrapy REST. Nie sprawdzono rzeczywistego konta, Linuxa
+  w runtime ani fizycznego tabletu. Nie dodawaj prywatnej powieści ani
+  poświadczeń do Git przy późniejszym commicie.
+- Wyniki sprawdzeń: 4 unittest PASS, pełny browser_checks.py PASS,
+  rozszerzone testy Scrivener PASS, końcowy test natywny Windows PASS.
+  ZIP/DEB/APK 1.2.0 przebudowane, podpis APK zachowany, kontrola zgodności
+  źródeł pakietów i nowe sumy SHA-256: PASS.
 
 2026-10-21 — 1.1.0: AUTOMATYCZNA SYNCHRONIZACJA MIĘDZY URZĄDZENIAMI
 

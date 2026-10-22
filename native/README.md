@@ -12,6 +12,8 @@ Wydanie 1.1.0 dla wszystkich platform dodaje automatyczną synchronizację otwar
 
 Wersje synchronizacji pozostają niezmienne. Publikacja korzenia jest zapisywana lokalnie przed wysłaniem plików, aby ponowienie nie tworzyło duplikatów po przerwaniu pierwszego wysyłania. Jawny wybór rozgałęzienia może opublikować nową wersję z `parent` i dodatkowymi `merge0`, `merge1` itd., uwzględnianymi przez `heads()`. Limit 29 rozgałęzień respektuje 30 prywatnych właściwości Drive na plik. Stare wersje i kopia lokalna są zachowywane. Aktualizuj wszystkie urządzenia przed korzystaniem z tego protokołu rozstrzygania konfliktów.
 
+Wydanie 1.2.0 dodaje `ScrivenerStore` (desktop), `ScrivenerFiles` (Android SAF) i wspólne moduły `static/scrivener*.js`. Import tworzy niezależny projekt, a powiązanie nazw plików jest przenoszone w `project.scrivener`. Uchwyty folderu i lokalizacja Drive pozostają prywatną konfiguracją urządzenia. Zapis istniejących plików wymaga podglądu, kontroli SHA-256 i nie zmienia nazw. Osobna autoryzacja Scrivenera używa zakresu `drive`, zwykła nadal `drive.file`. Dokumentacja i ograniczenia: [Scrivener](../docs/SCRIVENER.md).
+
 ## Budowanie na Windows
 
 Potrzebny Python 3.10+ i internet do pobrania oficjalnych środowisk. Z katalogu repozytorium:

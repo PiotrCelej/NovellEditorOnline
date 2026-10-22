@@ -9,6 +9,7 @@ import {NotesPanel,rebaseNotes} from './notes.js';
 import {createWhiteboard} from './whiteboard.js';
 import {ProjectFolder} from './project-folder.js';
 import {isNative,nativePlatform,nativeRequest} from './native.js';
+import {createScrivener} from './scrivener-ui.js';
 
 const $=selector=>document.querySelector(selector),drive=new Drive(),projectFolder=new ProjectFolder();
 let project,settings={clientId:'',destination:'local',font:'serif',size:20,zoom:100,highlights:true,sidebarWidth:null,language:'pl',notesOpen:false,notesWidth:300},ui={closed:new Set(['files']),collapsed:new Set(),query:''};
@@ -26,6 +27,7 @@ const field=(label,control,hint='')=>`<label class="field">${label}${control}${h
 const input=(name,value='',extra='')=>`<input name="${name}" value="${esc(value)}" ${extra}>`;
 const empty=text=>`<p class="empty-hint">${text}</p>`;
 const whiteboard=createWhiteboard({getProject:()=>project,change:()=>{ui.closed.delete('whiteboard');change();},persist,backup,showDialog,formShell,field,input,confirmDialog,toast,report});
+const scrivener=createScrivener({getProject:()=>project,getSettings:()=>settings,saveSettings,drive,isSyncing:()=>syncing,persist,replaceProject,change,renderAll,showDialog,formShell,field,input,toast});
 
 function toast(message){$('#toast').textContent=message;$('#toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').hidden=true,4500);}
 function notice(message='',error=false){$('#notice').textContent=message;$('#notice').classList.toggle('error',error);$('#notice').hidden=!message;if(message)focusMode.reveal();}
@@ -141,11 +143,11 @@ function renderSync(){
   const enabled=settings.destination==='drive';$('#sync-status').textContent=syncing?t('sync.busy'):!enabled?t('sync.local'):!navigator.onLine?t('sync.offline'):syncConflict===project.id?t('sync.conflict'):!drive.connected?t('sync.connect'):project.drive?.savedRevision===project.revision?t('sync.done'):t('sync.pending');
   $('#network-badge').innerHTML=`<i></i> ${navigator.onLine?t('network.local'):t('network.offline')}`;
 }
-function renderAll(){renderSidebar();renderDocument();renderSync();}
+function renderAll(){renderSidebar();renderDocument();renderSync();document.querySelectorAll('.scrivener-controls [data-action="scrivener-save"]').forEach(button=>button.disabled=!project.scrivener?.entries.length);}
 function openFile(id){if(!project.files[id])return;project.activeFile=id;renderSidebar();renderDocument();$('#app').classList.remove('sidebar-open');persist().catch(report);}
 
 function showDialog(title,body,submit){
-  const dialog=$('#dialog');if(dialog.open)dialog.close();$('#dialog-title').textContent=title;$('#dialog-body').innerHTML=body;dialog.showModal();
+  const dialog=$('#dialog');if(dialog.open)dialog.close();dialog.classList.remove('scrivener-dialog');$('#dialog-title').textContent=title;$('#dialog-body').innerHTML=body;dialog.showModal();
   const form=$('#dialog-body form');if(form)form.addEventListener('submit',async event=>{event.preventDefault();const button=form.querySelector('[type=submit]');if(button)button.disabled=true;try{await submit(new FormData(form),form);}catch(error){report(error);}finally{if(button?.isConnected)button.disabled=false;}});
 }
 function formShell(body,submit=t('save'),extra=''){return `<form class="form-stack">${body}<div id="form-error" class="form-error" role="alert"></div><div class="dialog-actions">${extra}<button type="button" class="secondary-button" data-action="close-dialog">${t('cancel')}</button><button type="submit" class="primary-button">${submit}</button></div></form>`;}
@@ -240,6 +242,7 @@ async function exportProject(){const entries=projectEntries(project);download(cr
 function scheduleSync(delay=0){clearTimeout(syncTimer);if(project&&settings.destination==='drive'&&!locked)syncTimer=setTimeout(()=>syncProject({automatic:true}).catch(report),delay);}
 async function syncProject({automatic=false,discover=false}={}){
   if(!project||locked)return;
+  if(scrivener.busy){if(!automatic)toast(t('sync.alreadyBusy'));return;}
   if(syncing){if(!automatic)toast(t('sync.alreadyBusy'));return;}
   if(automatic&&(document.hidden||$('#dialog').open||composing||syncConflict===project.id||Date.now()<syncRetryAt))return;
   syncing=true;renderSync();
@@ -249,7 +252,7 @@ async function syncProject({automatic=false,discover=false}={}){
     if(!navigator.onLine){if(!automatic)notice(t('sync.offlineNotice'));return;}
     if(!drive.connected){
       if(authRequired&&automatic)return;
-      if(!await drive.restore(settings.clientId,settings.driveAccount||project.drive?.account)){authRequired=true;notice(t('sync.connectNotice'));return;}
+      if(!await drive.restore(settings.clientId,settings.driveAccount||project.drive?.account,settings.driveScope)){authRequired=true;notice(t('sync.connectNotice'));return;}
     }
     authRequired=false;
     if(settings.driveAccount&&settings.driveAccount!==drive.user?.permissionId)throw new Error(t('drive.wrongAccount'));
@@ -282,6 +285,7 @@ async function driveProjects(){showDriveProjects(await drive.projects());}
 async function backupsDialog(){const backups=await listBackups();showDialog(t('history.title'),`<p class="dialog-description">${t('history.hint')}</p>${backups.map(b=>`<div class="backup-row"><span>${esc(b.title)}<br><small>${new Date(b.date).toLocaleString(locale())}</small></span><button class="secondary-button" data-action="backup-restore" data-id="${esc(b.id)}">${t('history.restore')}</button></div>`).join('')||empty(t('history.empty'))}`);}
 
 const actions={
+  ...scrivener.actions,
   'projects-root-choose':async button=>{
     button.disabled=true;
     try{
@@ -326,7 +330,7 @@ const actions={
   'focus':()=>focusMode.toggle(),
   'copy':()=>clipboard(false),'cut':()=>clipboard(true),'paste':()=>pasteAtCursor(),
   'zoom-in':()=>setTextZoom(settings.zoom+10),'zoom-out':()=>setTextZoom(settings.zoom-10),'zoom-reset':()=>setTextZoom(100),
-  'connect':async el=>{if(syncing)throw new Error(t('sync.alreadyBusy'));el.disabled=true;try{settings.clientId=$('#setting-client').value.trim();await saveSettings();await drive.connect(settings.clientId);settings.destination='drive';settings.driveAccount=drive.user.permissionId;authRequired=false;syncConflict=null;discoveryShown=false;syncRetryAt=0;await saveSettings();$('#dialog').close();toast(t('drive.connectedToast'));await syncProject({discover:true});if(drive.persistent===false)notice(t('drive.sessionOnly'));}finally{if(el.isConnected)el.disabled=false;}},
+  'connect':async el=>{if(syncing)throw new Error(t('sync.alreadyBusy'));el.disabled=true;try{settings.clientId=$('#setting-client').value.trim();await saveSettings();await drive.connect(settings.clientId);settings.destination='drive';settings.driveAccount=drive.user.permissionId;settings.driveScope=drive.scope;authRequired=false;syncConflict=null;discoveryShown=false;syncRetryAt=0;await saveSettings();$('#dialog').close();toast(t('drive.connectedToast'));await syncProject({discover:true});if(drive.persistent===false)notice(t('drive.sessionOnly'));}finally{if(el.isConnected)el.disabled=false;}},
   'disconnect':async()=>{if(syncing)throw new Error(t('sync.alreadyBusy'));authRequired=true;settings.destination='local';settings.driveAccount=null;await saveSettings();await drive.disconnect();renderSync();settingsDialog();},'drive-projects':()=>driveProjects(),
   'sync-local-project':async()=>{$('#dialog').close();await syncProject();},
   'drive-open':async el=>{const heads=await drive.heads(el.dataset.id);if(!heads.length)throw new Error(t('drive.incomplete'));if(heads.length>1){conflictDialog(el.dataset.id,heads);return;}await replaceProject(await drive.readRevision(el.dataset.id,heads[0]));settings.destination='drive';await saveSettings();toast(t('drive.downloadedToast'));},
@@ -341,7 +345,7 @@ async function clipboard(cut){
   if(cut)editor.changed();else toast(t('clipboard.copied'));
 }
 document.addEventListener('click',async event=>{
-  const button=event.target.closest('[data-action],[data-command]');if(!button || button.disabled || locked)return;
+  const button=event.target.closest('[data-action],[data-command]');if(!button || button.disabled || locked || scrivener.busy)return;
   try{if(button.dataset.command)editor.command(button.dataset.command);else if(actions[button.dataset.action])await actions[button.dataset.action](button);}catch(error){report(error);}
 });
 $('.toolbar').addEventListener('mousedown',event=>{if(event.target.closest('button'))event.preventDefault();});

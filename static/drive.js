@@ -3,6 +3,7 @@ import {projectEntries,fromEntries,uid,clone} from './model.js';
 import {isNative,nativeRequest} from './native.js';
 const API='https://www.googleapis.com/drive/v3',UPLOAD='https://www.googleapis.com/upload/drive/v3';
 const SCOPE='https://www.googleapis.com/auth/drive.file';
+export const SCRIVENER_SCOPE='https://www.googleapis.com/auth/drive';
 const quote=value=>String(value).replace(/\\/g,'\\\\').replace(/'/g,"\\'");
 export class DriveError extends Error{constructor(message,code){super(message);this.code=code;}}
 export class Drive{
@@ -18,11 +19,11 @@ export class Drive{
       script.onload=()=>{clearTimeout(timer);resolve();};script.onerror=()=>{clearTimeout(timer);script.remove();this.loading=null;reject(new DriveError(t('drive.identityOffline'),'offline'));};document.head.append(script);
     });return this.loading;
   }
-  async connect(clientId){
+  async connect(clientId,{scope=SCOPE}={}){
     this.session++;this.token=null;this.user=null;
     if(!navigator.onLine)throw new DriveError(t('drive.offlineConnect'),'offline');
     if(isNative){
-      const response=await nativeRequest('oauthConnect',{clientId});
+      const response=await nativeRequest('oauthConnect',{clientId,scope});this.scope=response.scope||scope;
       this.persistent=response.persistent;
       this.token=response.access_token;this.expires=Date.now()+(Number(response.expires_in||3600)-60)*1000;
       return this.identify();
@@ -30,20 +31,20 @@ export class Drive{
     if(!clientId.trim().endsWith('.apps.googleusercontent.com'))throw new Error(t('drive.invalidClient'));
     await this.loadIdentity();
     await new Promise((resolve,reject)=>{
-      const client=google.accounts.oauth2.initTokenClient({client_id:clientId.trim(),scope:SCOPE,include_granted_scopes:false,
-        callback:response=>{if(response.error || !google.accounts.oauth2.hasGrantedAllScopes(response,SCOPE)){reject(new DriveError(t('drive.denied'),'auth'));return;}this.token=response.access_token;this.expires=Date.now()+(Number(response.expires_in)-60)*1000;resolve();},
+      const client=google.accounts.oauth2.initTokenClient({client_id:clientId.trim(),scope,include_granted_scopes:false,
+        callback:response=>{if(response.error || !google.accounts.oauth2.hasGrantedAllScopes(response,scope)){reject(new DriveError(t('drive.denied'),'auth'));return;}this.scope=scope;this.token=response.access_token;this.expires=Date.now()+(Number(response.expires_in)-60)*1000;resolve();},
         error_callback:()=>reject(new DriveError(t('drive.popupClosed'),'auth'))});
       client.requestAccessToken({prompt:'select_account'});
     });
     return this.identify();
   }
   async identify(){try{this.user=(await this.request('/about?fields=user(permissionId,displayName,emailAddress)')).user;return this.user;}catch(error){this.token=null;this.user=null;throw error;}}
-  async restore(clientId,account){
+  async restore(clientId,account,scope=SCOPE){
     if(this.connected)return true;
     if(!isNative||!navigator.onLine)return false;
-    const response=await nativeRequest('oauthRestore',{clientId});
+    const response=await nativeRequest('oauthRestore',{clientId,scope});
     if(!response?.access_token)return false;
-    this.session++;this.token=response.access_token;this.expires=Date.now()+(Number(response.expires_in||3600)-60)*1000;
+    this.session++;this.scope=response.scope||SCOPE;this.token=response.access_token;this.expires=Date.now()+(Number(response.expires_in||3600)-60)*1000;
     await this.identify();
     if(account&&this.user.permissionId!==account){this.token=null;this.user=null;throw new DriveError(t('drive.wrongAccount'),'account');}
     return true;
@@ -55,6 +56,7 @@ export class Drive{
     let response;
     try{response=await fetch((upload?UPLOAD:API)+path,{...options,headers:{Authorization:`Bearer ${this.token}`,...options.headers},signal:AbortSignal.timeout(45000)});}catch{throw new DriveError(t('drive.requestFailed'),'offline');}
     if(!response.ok){const detail=await response.json().catch(()=>({}));if(response.status===401){this.token=null;throw new DriveError(t('drive.expired'),'auth');}throw new DriveError(t('drive.apiError',{status:response.status,message:detail.error?.message||t('drive.apiFailed')}),response.status);}
+    if(options.raw==='response')return response;
     if(options.raw==='bytes')return new Uint8Array(await response.arrayBuffer());
     if(options.raw)return response.text();return response.status===204?null:response.json();
   }

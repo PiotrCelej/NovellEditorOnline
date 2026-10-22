@@ -34,6 +34,10 @@ W Whiteboard wybierz **Folder projektu…**, wskaż współdzielony folder, np. 
 
 Po cofnięciu dostępu do folderu aplikacja zgłasza błąd, zachowując prywatną kopię; ponownie wybierz folder. Wcześniej zapisane pliki pozostają po usunięciu materiału w interfejsie. Ręczna edycja plików poza aplikacją nie jest automatycznie importowana. Starszy projekt z wersji przeglądarkowej przenieś przez ZIP.
 
+## Scrivener (od 1.2.0)
+
+W lewym panelu wybierz **Scrivener**. Import i ponowne powiązanie folderu korzystają z systemowego wyboru katalogu oraz trwałej zgody SAF. Wszystkie pliki TXT można sklasyfikować w jednym panelu; **Zapisz pliki Scrivener** aktualizuje istniejące dokumenty pod oryginalnymi nazwami, po zatwierdzeniu różnic. Osobne menu Drive pozwala porównać lokalny folder synchronizacyjny z wybranym folderem zdalnym i zatwierdzić każdą zmianę. Nowe pliki nie są tworzone na Drive. [Pełna instrukcja i dodatkowa zgoda Google](../../docs/SCRIVENER.md).
+
 ## Google Drive
 
 1. W tym samym projekcie Google Cloud co klient Web/Desktop włącz **Google Drive API**, ekran zgody i użytkowników testowych.

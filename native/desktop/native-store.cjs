@@ -11,7 +11,7 @@ async function atomic(file,data){
 }
 class NativeStore{
   constructor(dataRoot,projectsRoot){this.dataRoot=dataRoot;this.projectsRoot=projectsRoot;this.queue=Promise.resolve();}
-  stateFile(key){if(!['project','settings'].includes(key))throw Error('Unsupported state key');return path.join(this.dataRoot,key+'.json');}
+  stateFile(key){if(!['project','settings'].includes(key)&&!/^scrivener-(binding|drive):[\w-]{1,100}$/.test(key))throw Error('Unsupported state key');return path.join(this.dataRoot,key.replace(':','-')+'.json');}
   async read(file,fallback=null){try{return JSON.parse(await fs.readFile(file,'utf8'));}catch(error){if(error.code==='ENOENT')return fallback;throw error;}}
   async getState({key}){return this.read(this.stateFile(key));}
   async putState({key,value}){const data=JSON.stringify(value);if(Buffer.byteLength(data)>150*1024*1024)throw Error('State too large');await atomic(this.stateFile(key),data);return true;}

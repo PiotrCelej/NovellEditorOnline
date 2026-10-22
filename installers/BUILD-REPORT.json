@@ -1,22 +1,22 @@
 {
   "status": "PASS",
   "checks": [
-    "Windows PE executable, current native host, encrypted OAuth session and current web assets (1.1.0)",
+    "Windows PE executable, current native host, encrypted OAuth session and current web assets (1.2.0)",
     "Linux ar/deb, ELF binary, dependencies, native assets, root-owned sandbox and safe permissions",
     "Android DEX, binary manifest, current bundled web assets and public signing certificate"
   ],
   "artifacts": {
     "windows": {
       "file": "installers\\windows\\Atrament-Windows-x64.zip",
-      "bytes": 167216736
+      "bytes": 167233510
     },
     "linux": {
-      "file": "installers\\linux\\atrament_1.1.0_amd64.deb",
-      "bytes": 128543666
+      "file": "installers\\linux\\atrament_1.2.0_amd64.deb",
+      "bytes": 128557570
     },
     "android": {
       "file": "installers\\android\\Atrament-Android-tablet.apk",
-      "bytes": 2303981
+      "bytes": 2320602
     }
   },
   "runtimeTesting": {

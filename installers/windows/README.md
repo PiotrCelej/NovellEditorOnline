@@ -9,7 +9,7 @@ Wymagania: Windows 10/11 w wersji 64-bitowej. Pakiet zawiera własny silnik Elec
 3. Uruchom `install.cmd` albo w PowerShell: `powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1`.
 4. Otwórz **Atrament** z menu Start. Instalacja dotyczy bieżącego użytkownika i nie wymaga administratora.
 
-Program znajduje się w `%LOCALAPPDATA%\Programs\Atrament\1.1.0\Atrament`. Możesz też rozpakować ZIP i uruchomić `Atrament\Atrament.exe` bez instalacji. Zachowaj cały katalog programu, nie sam plik EXE. Pakiet nie ma własnego certyfikatu wydawcy Atrament ani automatycznych aktualizacji.
+Program znajduje się w `%LOCALAPPDATA%\Programs\Atrament\1.2.0\Atrament`. Możesz też rozpakować ZIP i uruchomić `Atrament\Atrament.exe` bez instalacji. Zachowaj cały katalog programu, nie sam plik EXE. Pakiet nie ma własnego certyfikatu wydawcy Atrament ani automatycznych aktualizacji.
 
 ## Zapis i przenoszenie danych
 
@@ -20,6 +20,10 @@ Stan aplikacji, ustawienia i historia: `%APPDATA%\Atrament`. Osobne pliki projek
 Po zmianie nazwy/usunięciu elementu wcześniejszy plik na dysku zostaje zachowany. Bieżący zestaw opisuje `projekt.json`. Aplikacja nie wczytuje automatycznie zewnętrznych zmian w pojedynczych plikach. Do odtworzenia lub przeniesienia projektu służą **Eksportuj ZIP / Importuj projekt** albo Google Drive.
 
 Przed przejściem z wersji przeglądarkowej wyeksportuj w niej ZIP, a następnie wczytaj go w aplikacji. Dane przeglądarki nie są przenoszone automatycznie. Aktualizacja programu nie usuwa projektów. Aby odinstalować, usuń katalog programu i skrót z menu Start; katalogi danych pozostają.
+
+## Scrivener (od 1.2.0)
+
+W lewym panelu wybierz **Scrivener → Importuj pliki Scrivener…** i wskaż folder synchronizacyjny TXT. Jeden panel pozwala określić akty, rozdziały, sceny i ich rodziców. **Zapisz pliki Scrivener** zapisuje zaznaczone zmiany do oryginalnych nazw po sprawdzeniu różnic. Osobne menu synchronizacji Scrivenera z Drive wymaga dodatkowej zgody na zakres `drive`, wskazania folderu oraz zatwierdzenia kierunku i różnic. Nowe pliki projektu nie są tworzone na Drive. [Pełna instrukcja i kopie bezpieczeństwa](../../docs/SCRIVENER.md).
 
 ## Google Drive
 

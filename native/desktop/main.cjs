@@ -5,10 +5,11 @@ const {pathToFileURL}=require('node:url');
 const {NativeStore,atomic}=require('./native-store.cjs');
 const {authorize}=require('./oauth.cjs');
 const {OAuthSession}=require('./oauth-session.cjs');
+const {ScrivenerStore}=require('./scrivener-store.cjs');
 protocol.registerSchemesAsPrivileged([{scheme:'atrament',privileges:{standard:true,secure:true,supportFetchAPI:true,corsEnabled:true}}]);
 app.setName('Atrament');
 app.setPath('userData',path.join(app.getPath('appData'),'Atrament'));
-let window,store,credentials,oauthSession,authPending=false,closing=false;
+let window,store,scrivenerStore,credentials,oauthSession,authPending=false,closing=false;
 const smoke=process.env.ATRAMENT_SMOKE_DIR;
 if(smoke)app.disableHardwareAcceleration();
 if(smoke)app.setPath('userData',path.resolve(smoke,'data'));
@@ -40,6 +41,7 @@ app.whenReady().then(async()=>{
   store=new NativeStore(app.getPath('userData'),smoke?path.resolve(smoke,'projects'):path.join(app.getPath('documents'),'Atrament','Projects'));
   credentials=await store.read(path.join(app.getPath('userData'),'desktop-oauth.json'));
   oauthSession=new OAuthSession(app.getPath('userData'),safeStorage);
+  scrivenerStore=new ScrivenerStore(app.getPath('userData'));
   window=new BrowserWindow({width:1440,height:960,minWidth:900,minHeight:600,title:'Atrament',icon:path.join(root,'static/icon-192.png'),show:!smoke,
     webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,webviewTag:false,offscreen:!!smoke}});
   window.setMenuBarVisibility(false);
@@ -49,6 +51,11 @@ app.whenReady().then(async()=>{
   window.webContents.session.setPermissionRequestHandler((_contents,permission,callback)=>callback(['clipboard-read','clipboard-sanitized-write','fullscreen'].includes(permission)));
   ipcMain.handle('atrament:request',async(event,method,payload={})=>{
     if(!trusted(event))throw Error('Untrusted native request');
+    if(method==='scrivenerChoose'){
+      const result=await dialog.showOpenDialog(window,{title:payload.title||'Scrivener',properties:['openDirectory']});
+      if(result.canceled)return null;return scrivenerStore.bind(payload.bindingId,result.filePaths[0]);
+    }
+    if(method==='scrivenerRead'||method==='scrivenerWrite')return scrivenerStore.dispatch(method==='scrivenerRead'?'read':'write',payload);
     if(['getState','putState','backup','listBackups','saveProject','projectsLocation'].includes(method))return store.dispatch(method,payload);
     if(method==='chooseProjectsRoot'){
       const location=await store.dispatch('projectsLocation',{});
@@ -70,7 +77,7 @@ app.whenReady().then(async()=>{
       if(authPending)throw Error('Google authorization is already in progress');authPending=true;
       try{if(!credentials||payload.clientId&&payload.clientId!==credentials.installed.client_id){if(!await configure())throw Error('Anulowano konfigurację OAuth');}
         await oauthSession.clear();
-        return await oauthSession.remember(credentials,await authorize(credentials,url=>shell.openExternal(url)));
+        return await oauthSession.remember(credentials,await authorize(credentials,url=>shell.openExternal(url),payload.scope));
       }finally{authPending=false;}
     }
     if(method==='oauthRestore'){

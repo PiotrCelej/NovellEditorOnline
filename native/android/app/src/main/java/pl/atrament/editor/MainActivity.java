@@ -21,7 +21,10 @@ import java.util.concurrent.*;
 public final class MainActivity extends Activity {
     private static final String ORIGIN="https://appassets.androidplatform.net/";
     private static final String DRIVE="https://www.googleapis.com/auth/drive.file";
-    private static final int PICK_FILES=10,PICK_FOLDER=11,DOWNLOAD=12,AUTHORIZE=13;
+    private String authScope=DRIVE;
+    private static final int PICK_FILES=10,PICK_FOLDER=11,DOWNLOAD=12,AUTHORIZE=13,PICK_SCRIVENER=14;
+    private Integer scrivenerRequest;
+    private String scrivenerBinding;
     private WebView web;
     private android.widget.FrameLayout layout;
     private final ExecutorService io=Executors.newSingleThreadExecutor();
@@ -92,6 +95,9 @@ public final class MainActivity extends Activity {
                 JSONObject request=new JSONObject(message);id=request.getInt("id");String method=request.getString("method");JSONObject payload=request.getJSONObject("payload");
                 final int requestId=id;
                 switch(method){
+                    case "scrivenerChoose":runOnUiThread(()->{if(scrivenerRequest!=null){reply(requestId,null,new IOException("Folder picker is already open"));return;}scrivenerRequest=requestId;scrivenerBinding=payload.optString("bindingId");startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION),PICK_SCRIVENER);});break;
+                    case "scrivenerRead":reply(id,new ScrivenerFiles(MainActivity.this).read(payload.getString("bindingId")),null);break;
+                    case "scrivenerWrite":reply(id,new ScrivenerFiles(MainActivity.this).write(payload.getString("bindingId"),payload.getJSONArray("operations")),null);break;
                     case "close":runOnUiThread(()->finish());break;
                     case "getState":reply(id,readJson(stateFile(payload.getString("key")),null),null);break;
                     case "putState":writeAtomic(stateFile(payload.getString("key")),payload.get("value").toString().getBytes(StandardCharsets.UTF_8));reply(id,true,null);break;
@@ -101,15 +107,15 @@ public final class MainActivity extends Activity {
                     case "chooseFolder":validateId(payload.getString("projectId"));runOnUiThread(()->chooseFolder(requestId,payload.optString("projectId")));break;
                     case "download":byte[] data=Base64.decode(payload.getString("base64"),Base64.DEFAULT);String name=payload.getString("name");runOnUiThread(()->download(requestId,name,data));break;
                     case "clipboardRead":runOnUiThread(()->{ClipboardManager clipboard=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);reply(requestId,clipboard.hasPrimaryClip()?clipboard.getPrimaryClip().getItemAt(0).coerceToText(MainActivity.this).toString():"",null);});break;
-                    case "oauthConnect":runOnUiThread(()->authorize(requestId,true));break;
-                    case "oauthRestore":runOnUiThread(()->authorize(requestId,false));break;
+                    case "oauthConnect":runOnUiThread(()->authorize(requestId,true,payload.optString("scope",DRIVE)));break;
+                    case "oauthRestore":runOnUiThread(()->authorize(requestId,false,payload.optString("scope",DRIVE)));break;
                     case "oauthDisconnect":runOnUiThread(()->Identity.getAuthorizationClient(MainActivity.this).revokeAccess(RevokeAccessRequest.builder().build()).addOnSuccessListener(result->reply(requestId,true,null)).addOnFailureListener(error->reply(requestId,null,error)));break;
                     default:throw new IOException("Unsupported native operation");
                 }
             }catch(Exception error){reply(id,null,error);}});
         }
     }
-    private File stateFile(String key)throws IOException{if(!key.equals("project")&&!key.equals("settings"))throw new IOException("Unsupported state key");return new File(getFilesDir(),key+".json");}
+    private File stateFile(String key)throws IOException{if(!key.equals("project")&&!key.equals("settings")&&!key.matches("scrivener-(binding|drive):[A-Za-z0-9_-]{1,100}"))throw new IOException("Unsupported state key");return new File(getFilesDir(),key.replace(':','-')+".json");}
     private Object readJson(File file,Object fallback)throws Exception{if(!file.exists())return fallback;try(InputStream input=new AtomicFile(file).openRead();ByteArrayOutputStream output=new ByteArrayOutputStream()){byte[] buffer=new byte[65536];int count;while((count=input.read(buffer))!=-1)output.write(buffer,0,count);return new JSONTokener(output.toString("UTF-8")).nextValue();}}
     private void writeAtomic(File file,byte[] data)throws IOException{
         File parent=file.getParentFile();if(!parent.isDirectory()&&!parent.mkdirs())throw new IOException("Cannot create directory");
@@ -164,9 +170,10 @@ public final class MainActivity extends Activity {
         if(downloadRequest!=null){reply(id,null,new IOException("Save dialog is already open"));return;}
         downloadRequest=id;downloadBytes=data;startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE,name),DOWNLOAD);
     }
-    private void authorize(int id,boolean interactive){
+    private void authorize(int id,boolean interactive,String scope){
+        if(!scope.equals(DRIVE)&&!scope.equals("https://www.googleapis.com/auth/drive")){reply(id,null,new IOException("Unsupported Google scope"));return;}
         if(authRequest!=null){reply(id,null,new IOException("Google authorization is already in progress"));return;}authRequest=id;
-        AuthorizationRequest request=AuthorizationRequest.builder().setRequestedScopes(Collections.singletonList(new Scope(DRIVE))).build();
+        authScope=scope;AuthorizationRequest request=AuthorizationRequest.builder().setRequestedScopes(Collections.singletonList(new Scope(scope))).build();
         Identity.getAuthorizationClient(this).authorize(request).addOnSuccessListener(result->{
             if(result.hasResolution()&&!interactive){authRequest=null;reply(id,null,null);}
             else if(result.hasResolution())try{startIntentSenderForResult(result.getPendingIntent().getIntentSender(),AUTHORIZE,null,0,0,0);}catch(Exception error){reply(id,null,error);authRequest=null;}
@@ -175,10 +182,14 @@ public final class MainActivity extends Activity {
     }
     private void finishAuthorization(AuthorizationResult result){
         Integer id=authRequest;authRequest=null;if(id==null)return;
-        try{if(result.getAccessToken()==null||!result.getGrantedScopes().contains(DRIVE))throw new IOException("Google Drive authorization was not granted");reply(id,new JSONObject().put("access_token",result.getAccessToken()).put("expires_in",3600),null);}catch(Exception error){reply(id,null,error);}
+        try{if(result.getAccessToken()==null||!result.getGrantedScopes().contains(authScope))throw new IOException("Google Drive authorization was not granted");reply(id,new JSONObject().put("access_token",result.getAccessToken()).put("expires_in",3600).put("scope",authScope),null);}catch(Exception error){reply(id,null,error);}
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
+        if(request==PICK_SCRIVENER&&scrivenerRequest!=null){int id=scrivenerRequest;String binding=scrivenerBinding;scrivenerRequest=null;
+            if(result!=RESULT_OK||data==null){reply(id,null,null);return;}
+            Uri uri=data.getData();int flags=data.getFlags();io.execute(()->{try{ScrivenerFiles files=new ScrivenerFiles(this);files.bind(binding,uri,flags);reply(id,files.read(binding),null);}catch(Exception error){reply(id,null,error);}});return;
+        }
         if(request==PICK_FILES&&fileChooser!=null){
             ArrayList<Uri> uris=new ArrayList<>();if(result==RESULT_OK&&data!=null){if(data.getClipData()!=null)for(int i=0;i<data.getClipData().getItemCount();i++)uris.add(data.getClipData().getItemAt(i).getUri());else if(data.getData()!=null)uris.add(data.getData());}
             fileChooser.onReceiveValue(uris.isEmpty()?null:uris.toArray(new Uri[0]));fileChooser=null;

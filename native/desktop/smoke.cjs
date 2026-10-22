@@ -106,6 +106,7 @@ async function run(window,store,directory){
     const ephemeral=await unprotected.remember(credential,{access_token:'session-only',refresh_token:'never-write-plaintext'});
     assert.equal(ephemeral.persistent,false);await assert.rejects(fs.stat(unprotected.file),{code:'ENOENT'});
   }finally{global.fetch=originalFetch;await vault.clear();}
+  await require('./scrivener-smoke.cjs').run(window,store,directory,wait);
   await fs.writeFile(path.join(directory,'result.json'),JSON.stringify({status:'PASS',checks:['native startup','renderer sandbox','native state','separate text files','binary bytes','project manifest','path validation','history','restart','OAuth state and PKCE','projects location settings','canceled directory picker','copy all projects and individual locations','preserve original files','persist selected root across host instances','new projects in selected location','reject conflicts and nested destinations','copy failure keeps original location'],projectPath:migrated},null,2));
 }
 module.exports={run};

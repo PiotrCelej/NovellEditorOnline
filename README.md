@@ -113,6 +113,12 @@ whiteboard/
 
 Bez wyboru folderu dane są przechowywane w przeglądarce. W przeglądarkach bez obsługi wyboru folderu użyj **Eksportuj ZIP**, aby zapisać komplet materiałów razem na dysku. Sam katalog nie jest automatycznie wczytywany po zewnętrznej edycji plików; do przenoszenia projektu między urządzeniami służą ZIP lub Google Drive.
 
+## Pliki synchronizacyjne Scrivenera
+
+W lewym panelu wybierz **Scrivener**, aby zaimportować folder TXT. Jeden panel pozwala określić typ każdego pliku, tytuł i rodzica; projekt powstaje jako osobna kopia. **Zapisz pliki Scrivener** zapisuje zatwierdzone zmiany do istniejących plików pod ich oryginalnymi nazwami. Osobne menu synchronizacji Scrivenera z Drive pokazuje różnice, proponuje kierunek według dat i wymaga zatwierdzenia. Nie tworzy nowych plików na Drive.
+
+Zobacz [pełną instrukcję Scrivenera](docs/SCRIVENER.md), w tym konfigurację osobnej zgody Google, kodowania, kopie i wybór folderu na kolejnym urządzeniu.
+
 ## Pliki tłumaczeń
 
 Każdy język ma własny moduł o nazwie odpowiadającej kodowi języka:

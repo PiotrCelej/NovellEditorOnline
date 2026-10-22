@@ -97,6 +97,15 @@ export function validateProject(input) {
   p.revision = Number.isSafeInteger(p.revision) ? p.revision : 0;
   p.kind = typeof p.kind==='string' ? p.kind : t('kind.novel');
   p.drive=null; // Device-specific account bindings and remote IDs are never trusted on import.
+  if(p.scrivener!==undefined){
+    const mapping=p.scrivener;
+    if(!mapping||mapping.version!==1||!Array.isArray(mapping.entries)||mapping.entries.length>2000)fail();
+    const names=new Set();for(const entry of mapping.entries){
+      if(!entry||typeof entry.name!=='string'||entry.name.length>255||! /\.txt$/i.test(entry.name)||/[\\/\x00-\x1f]/.test(entry.name)||names.has(entry.name)||!validId(entry.nodeId)||!['part','chapter','scene'].includes(entry.role)||entry.fileId!==null&&!validId(entry.fileId))fail();names.add(entry.name);
+    }
+    // Export only identities, never device paths, handles or Google credentials.
+    p.scrivener={version:1,entries:mapping.entries.map(({name,nodeId,fileId,role})=>({name,nodeId,fileId,role}))};
+  }
   return p;
 }
 export function projectEntries(project) {

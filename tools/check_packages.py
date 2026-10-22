@@ -31,7 +31,7 @@ def ar_members(file):
 def main():
     files={
         'windows':ROOT/'installers/windows/Atrament-Windows-x64.zip',
-        'linux':ROOT/'installers/linux/atrament_1.1.0_amd64.deb',
+        'linux':ROOT/'installers/linux/atrament_1.2.0_amd64.deb',
         'android':ROOT/'installers/android/Atrament-Android-tablet.apk',
     }
     results=[]
@@ -43,8 +43,8 @@ def main():
         current_sources(archive.read,'Atrament/resources/app/web/')
         for source in (ROOT/'native/desktop').glob('*.cjs'):
             assert archive.read('Atrament/resources/app/'+source.name)==source.read_bytes()
-        assert json.loads(archive.read('Atrament/resources/app/package.json'))['version']=='1.1.0'
-    results.append('Windows PE executable, current native host, encrypted OAuth session and current web assets (1.1.0)')
+        assert json.loads(archive.read('Atrament/resources/app/package.json'))['version']=='1.2.0'
+    results.append('Windows PE executable, current native host, encrypted OAuth session and current web assets (1.2.0)')
     members=dict(ar_members(files['linux']));assert members['debian-binary']==b'2.0\n'
     with tarfile.open(fileobj=io.BytesIO(members['control.tar.gz']),mode='r:gz') as archive:
         control=archive.extractfile('./control').read().decode();assert 'Architecture: amd64' in control and 'Depends:' in control
