@@ -1,1 +1,1 @@
-fe5f04af0ebe3849fbaddde466c4815b02234cf9858a27551c8e3fdeb458f91c  atrament_1.2.0_amd64.deb
+b4c65dd963a313bab2dcaa7f7278fa2ee751aa1957e82f5fa269091e212752b1  atrament_1.2.0_amd64.deb

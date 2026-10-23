@@ -12,7 +12,7 @@ import {isNative,nativePlatform,nativeRequest} from './native.js';
 import {createScrivener} from './scrivener-ui.js';
 
 const $=selector=>document.querySelector(selector),drive=new Drive(),projectFolder=new ProjectFolder();
-let project,settings={clientId:'',destination:'local',font:'serif',size:20,zoom:100,highlights:true,sidebarWidth:null,language:'pl',notesOpen:false,notesWidth:300},ui={closed:new Set(['files']),collapsed:new Set(),query:''};
+let project,settings={clientId:'',destination:'local',font:'serif',size:20,zoom:100,highlights:true,highContrast:false,sidebarWidth:null,language:'pl',notesOpen:false,notesWidth:300},ui={closed:new Set(['files']),collapsed:new Set(),query:''};
 let saveTimer,toastTimer,writeQueue=Promise.resolve(),persistedRevision=-1,persistedId='',saveFailed=false,syncing=false,locked=false,installPrompt;
 let lastDocumentText='',noteSelection=null,pastePending=false;
 let syncTimer,syncRetryAt=0,syncFailures=0,syncConflict=null,authRequired=false,discoveryShown=false,composing=false;
@@ -50,7 +50,13 @@ async function persist(){
 }
 window.atramentFlush=()=>project&&!locked?persist():Promise.resolve();
 async function saveSettings(){await putState('settings',settings);applySettings();renderSync();}
-function applySettings(){applyTextZoom();editor.element.style.fontFamily={serif:'Georgia, "Times New Roman", serif',sans:'Arial, "Segoe UI", sans-serif',mono:'Consolas, monospace'}[settings.font]||'Georgia,serif';editor.setEntities(project.characters,project.places,settings.highlights);$('#highlight-toggle').setAttribute('aria-pressed',String(settings.highlights));$('#highlight-toggle').title=t(settings.highlights?'highlights.disable':'highlights.enable');$('#highlight-state').textContent=settings.highlights?t('highlights.on'):t('highlights.off');applySidebarWidth();focusMode.updateLabels();notesPanel.render();$('#note-add-button').disabled=!project.files[project.activeFile];$('#paste-button').disabled=pastePending||!project.files[project.activeFile];}
+function applyContrast(){
+  const enabled=!!settings.highContrast,button=$('#contrast-toggle');
+  document.documentElement.classList.toggle('high-contrast',enabled);
+  button.setAttribute('aria-pressed',String(enabled));
+  button.title=t(enabled?'contrast.disable':'contrast.enable');button.setAttribute('aria-label',button.title);
+}
+function applySettings(){applyContrast();applyTextZoom();editor.element.style.fontFamily={serif:'Georgia, "Times New Roman", serif',sans:'Arial, "Segoe UI", sans-serif',mono:'Consolas, monospace'}[settings.font]||'Georgia,serif';editor.setEntities(project.characters,project.places,settings.highlights);$('#highlight-toggle').setAttribute('aria-pressed',String(settings.highlights));$('#highlight-toggle').title=t(settings.highlights?'highlights.disable':'highlights.enable');$('#highlight-state').textContent=settings.highlights?t('highlights.on'):t('highlights.off');applySidebarWidth();focusMode.updateLabels();notesPanel.render();$('#note-add-button').disabled=!project.files[project.activeFile];$('#paste-button').disabled=pastePending||!project.files[project.activeFile];}
 
 
 function applyTextZoom(){
@@ -326,6 +332,7 @@ const actions={
   'note-add':()=>noteDialog(),'note-edit':el=>noteDialog(el.dataset.id),
   'note-delete':el=>confirmDialog(t('notes.deleteTitle'),t('notes.deleteHint'),async()=>{await backup(clone(project));project.notes=project.notes.filter(note=>note.id!==el.dataset.id);change();notesPanel.render();await persist();},t('notes.delete')),
   'note-jump':async el=>{const note=project.notes.find(note=>note.id===el.dataset.id);if(!note?.anchor)return;if(!editor.selectAnchor(note.anchor)){note.anchor.orphaned=true;change(false);notesPanel.render();await persist();toast(t('notes.orphaned'));}},
+  'contrast':async()=>{settings.highContrast=!settings.highContrast;applyContrast();await putState('settings',settings);},
   'save':()=>syncProject(),'highlights':async()=>{settings.highlights=!settings.highlights;await saveSettings();},
   'focus':()=>focusMode.toggle(),
   'focus-exit':()=>focusMode.exit(),

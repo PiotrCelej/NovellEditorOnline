@@ -1,7 +1,29 @@
 ATRAMENT — OPIS ZMIAN I KONTEKST DLA AGENTA AI
-Aktualizacja: 2026-10-22
+Aktualizacja: 2026-10-23
 Kodowanie: UTF-8
-Wersje: Windows/Linux/Android 1.2.0; Android versionCode=3; cache PWA atrament-shell-v10.
+Wersje: Windows/Linux/Android 1.2.0; Android versionCode=3; cache źródeł PWA atrament-shell-v14.
+
+2026-10-23 — PRZEŁĄCZNIK KONTRASTU INTERFEJSU
+
+- Kontrast obok przycisku Zapisz w prawym górnym rogu. Przełącza czarne
+  napisy interfejsu i minimalny rozmiar 12 px; większe nagłówki pozostają.
+  Rozmiar i zoom tekstu powieści są niezależne od tej opcji.
+- Preferencja settings.highContrast jest zapisywana w magazynie urządzenia,
+  domyślnie false; nie zmienia plików, rewizji ani treści projektu.
+- applyContrast() ustawia klasę high-contrast na html, aria-pressed oraz
+  tłumaczony opis przycisku. Nowe etykiety PL/EN, zgodne parametry.
+- Drobne deklaracje font-size i font w CSS uwzględniają --ui-min-font-size;
+  bez klasy zachowują dotychczasowy rozmiar. Nowe drobne napisy także
+  powinny stosować ten próg. Dialogi, placeholdery i stany hover są czarne.
+  Jasne tła przycisków, znaku marki i toastów utrzymują czytelność.
+- PWA cache podniesiono z v13 po zmianach z innego komputera do v14.
+  Skontrolowano w Playwright: kolory, próg 12 px, dialogi, wersję angielską,
+  restart, wyłączenie opcji, niezmienioną treść i zoom, tablet oraz telefon.
+- Odświeżono paczki Windows/Linux; raport i sumy w installers.
+  Android APK nie był przebudowywany w ramach tej zmiany.
+- Wyniki: 4 unittest PASS, pełne browser_checks.py PASS, kontrola kontrastu
+  w Playwright PASS, natywny test Windows PASS, zgodność paczek ze źródłami
+  i sumy kontrolne Windows/Linux PASS.
 
 2026-10-22 — 1.2.0: IMPORT I SYNCHRONIZACJA PLIKÓW SCRIVENERA
 

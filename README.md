@@ -56,6 +56,8 @@ Wejdź na telefonie na adres HTTPS komputera. Dostęp przez sieć może wymagać
 
 ## Pisanie i organizacja
 
+- Przycisk **Kontrast** obok **Zapisz** w prawym górnym rogu włącza czarny tekst interfejsu i podnosi drobne napisy do co najmniej **12 px**. Większe nagłówki zachowują rozmiar. Ponowne kliknięcie przywraca standardowy wygląd; wybór jest zapamiętany na urządzeniu. Rozmiar i powiększenie tekstu powieści pozostają ustawiane niezależnie.
+
 - Na komputerze panel domyślnie zajmuje 1/3 ekranu, edytor 2/3. Szerokość panelu zmienisz, przeciągając jego prawą krawędź; ustawienie zostaje zapamiętane na urządzeniu. Możesz również ustawić fokus na krawędzi klawiszem Tab i używać strzałek lewo/prawo (z Shift — większy krok), Home/End lub Enter, aby przywrócić domyślną szerokość. Dwuklik na krawędzi również przywraca domyślny podział. Na telefonie panel wysuwa się przyciskiem menu.
 - Lista elementów w panelu ma własny pionowy pasek przewijania. Nagłówek projektu, wyszukiwarka i ustawienia pozostają dostępne podczas przewijania długich list bohaterów i miejsc.
 - Drzewo ma jeden korzeń powieści. Akty, części, rozdziały, sceny i grupy można zagnieżdżać dowolnie. Właściwości elementu pozwalają zmienić rodzica, kolejność i powiązany plik. Usunięcie elementu drzewa zachowuje pliki tekstowe.

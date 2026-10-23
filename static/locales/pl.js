@@ -1,5 +1,8 @@
 // Interface messages. Keep keys and placeholders identical in every language.
 export default {
+  "contrast.label": "Kontrast",
+  "contrast.enable": "Włącz większy kontrast: czarne napisy, minimum 12 px",
+  "contrast.disable": "Przywróć standardowy kontrast",
   "scrivener.title": "Scrivener",
   "scrivener.menuHint": "Importuj cały projekt Scrivenera lub folder synchronizacyjny TXT. Pliki TXT możesz też zapisywać i synchronizować z Google Drive.",
   "scrivenerProject.import": "Importuj z projektu Scrivener",

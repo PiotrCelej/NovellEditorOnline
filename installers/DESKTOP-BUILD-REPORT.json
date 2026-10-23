@@ -1,0 +1,42 @@
+{
+  "status": "PASS",
+  "version": "1.2.0",
+  "buildDate": "2026-10-23",
+  "sourceCommit": "abd8c0c0a0b4b30fc5b607732b5cdc74767a697b",
+  "checkedPlatforms": [
+    "windows",
+    "linux"
+  ],
+  "checks": [
+    "Windows ZIP integrity and PE executable",
+    "Windows and Linux complete native and web sources match the checkout",
+    "Linux DEB/ELF, version, architecture and sandbox permissions",
+    "SHA-256 manifests updated"
+  ],
+  "artifacts": {
+    "windows": {
+      "file": "installers/windows/Atrament-Windows-x64.zip",
+      "bytes": 167245883,
+      "sha256": "f30643a75b086982d8ecd451e7be1a401c68ee6d058141b17060577f28166ca0"
+    },
+    "linux": {
+      "file": "installers/linux/atrament_1.2.0_amd64.deb",
+      "bytes": 128568758,
+      "sha256": "b4c65dd963a313bab2dcaa7f7278fa2ee751aa1957e82f5fa269091e212752b1"
+    }
+  },
+  "runtimeTesting": {
+    "windows": "Native smoke PASS; isolated profile",
+    "linux": "Archive validation only; no Linux runtime on this Windows host"
+  },
+  "windowsSmokeReport": ".test-artifacts/native-0f1fd70d/result.json",
+  "sourceChanges": [
+    "static/app.js",
+    "static/locales/en.js",
+    "static/locales/pl.js",
+    "static/style.css",
+    "static/sw.js",
+    "templates/index.html"
+  ],
+  "sourceDirty": true
+}
