@@ -59,4 +59,24 @@ Przy kolejnych uruchomieniach aplikacja próbuje odzyskać autoryzację przez us
 
 Nie wpisujesz Web Client ID ani Client Secret w aplikacji Android. Błędy konfiguracji klienta/SHA-1 są zwracane przez Google. Ta integracja wymaga aktualnych usług Google Play i rzeczywistego konta; sam podpis APK nie weryfikuje logowania. Dokumentacja: [Autoryzacja dostępu do danych Google na Androidzie](https://developer.android.com/identity/authorization).
 
+### Błąd `8: [8] Unknown error [status=UNREGISTERED_ON_API_CONSOLE]`
+
+Ten status wskazuje, że Google nie rozpoznaje aplikacji po nazwie pakietu i certyfikacie podpisującym zainstalowany APK. Sprawdź klienta OAuth typu **Android**; sam klient Web lub Desktop nie zastępuje rejestracji Androida.
+
+1. Otwórz [Google Auth Platform → Clients](https://console.cloud.google.com/auth/clients) i wybierz ten sam projekt Google Cloud, którego używasz do synchronizacji na pozostałych platformach.
+2. Wybierz **Create client → Android** lub sprawdź istniejącego klienta. Dla APK 1.3.1 dostarczonego z tym repozytorium dane są następujące:
+
+   | Pole | Wartość |
+   | --- | --- |
+   | Package name | `pl.atrament.editor` |
+   | SHA-1 certificate fingerprint | `58:37:48:12:44:81:94:03:DF:3B:8A:E4:CB:B4:72:E5:D1:02:56:9B` |
+
+   Odcisk pochodzi z wiersza **`Signer #1 certificate SHA-1 digest`** w [CERTIFICATE.txt](CERTIFICATE.txt). Nie używaj wiersza `public key SHA-1 digest`, SHA-256 ani sumy pliku APK z `SHA256SUMS.txt`. Przy innym APK porównaj certyfikat faktycznie zainstalowanej wersji; własny build debug/release lub dystrybucja z Google Play może mieć inny podpis i wymagać osobnego klienta Android.
+3. W tym projekcie włącz **Google Drive API**, skonfiguruj ekran zgody i, jeśli aplikacja jest w trybie testowym, dodaj używane konto w **Audience → Test users**.
+4. Zapisz konfigurację, poczekaj na jej zastosowanie po stronie Google i ponów **Ustawienia → Połącz Google Drive** na tablecie.
+
+Rejestracja właściwej pary pakiet + SHA-1 odbywa się w Google Cloud i przy zachowaniu tego samego APK nie wymaga przebudowy ani ponownej instalacji aplikacji. Nie odinstalowuj Atramentu ani nie usuwaj jego danych w celu naprawy tej konfiguracji.
+
+Jeśli status nadal występuje, sprawdź, czy zainstalowano dokładnie APK, którego certyfikat zarejestrowano. Po przebudowie na innym komputerze nowy lokalny klucz z `.build-tools/` może dać inny SHA-1. Szczegóły: [Identyfikacja klienta przez certyfikat podpisujący](https://developers.google.com/android/guides/client-auth).
+
 APK jest kompilowany i weryfikowany kryptograficznie w procesie budowania. Przed dystrybucją produkcyjną sprawdź go na docelowym tablecie, w tym wybór folderu, klawiaturę, obrót i logowanie na swoim koncie.
