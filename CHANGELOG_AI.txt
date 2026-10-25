@@ -1,7 +1,103 @@
 ATRAMENT — OPIS ZMIAN I KONTEKST DLA AGENTA AI
-Aktualizacja: 2026-10-23
+Aktualizacja: 2026-10-25
 Kodowanie: UTF-8
-Wersje: Windows/Linux/Android 1.2.0; Android versionCode=3; cache źródeł PWA atrament-shell-v14.
+Wersje: Windows/Linux/Android 1.3.1; Android versionCode=5; cache źródeł PWA atrament-shell-v17.
+
+2026-10-25 — 1.3.1: DZIENNY WYNIK PISANIA I CEL DLA PROJEKTU
+
+- Górny pasek: dzienny wynik netto/cel (łączna liczba słów w scenach).
+  Kliknięcie otwiera ustawienie celu; puste pole przywraca N.
+- writingStats:{goal:null|dodatnia liczba całkowita,days:{YYYY-MM-DD:wynik}}
+  w projekt.json. Dzienne wyniki zachowują znak i mogą być ujemne.
+  Dane przenoszą foldery projektów, ZIP, kopie i synchronizacja Drive.
+  Starsze projekty dostają pustą historię i brak celu.
+- static/writing-stats.js liczy wyświetlany tekst Markdown, zachowując
+  granice akapitów/wierszy i łączenie fragmentów formatowanego słowa.
+  Suma obejmuje unikalne pliki przypisane do node.type=scene. Materiały,
+  notatki i tytuły drzewa nie zwiększają statystyk. Edycja sceny, wklejanie,
+  wycinanie, undo/redo i usunięcie pliku rozliczają różnicę liczby słów.
+  Import i zewnętrzna synchronizacja nie są naliczane jako pisanie.
+- Dni według lokalnego kalendarza urządzenia; timer do następnej północy
+  uwzględnia zmianę czasu. Wybudzenie/fokus odświeża licznik bez edycji.
+- Menu zawija przyciski przy wąskim obszarze pracy; PL/EN i PWA offline.
+- tests/writing_stats_checks.py: sceny i wykluczenia, Markdown, ZIP,
+  walidacja/zgodność wsteczna, 100-20=80, undo/redo, zapis/odczyt,
+  północ, dni DST 23/25 h, cele, projekty i menu mobilne.
+- Walidacja: pełne tests/browser_checks.py i testy unittest PASS;
+  rozszerzony test statystyk (19 sprawdzeń modelu, usuwanie pliku) PASS.
+  ZIP Windows, DEB Linux i APK Android 1.3.1 przebudowane; podpis APK
+  zachowany, tools/check_packages.py PASS, test uruchomienia Windows PASS.
+  Bez uruchomienia na rzeczywistym tablecie ani na systemie Linux.
+
+2026-10-25 — 1.3.0: CAŁY EKSPORT SCRIVENERA DRAFT/NOTES, TXT/RTF
+
+- Import wskazuje katalog nadrzędny eksportu na urządzeniu lub na Drive.
+  Odczyt obejmuje bezpośrednie pliki TXT/RTF w Draft i Notes; Trashed Files
+  oraz inne katalogi są pomijane. Starszy płaski folder TXT nadal działa.
+  Nie przywrócono importu wewnętrznych projektów .scriv/.scrivx.
+- Jeden panel klasyfikuje wszystkie pliki, niezależnie od ich zawartości:
+  część, rozdział, katalog, scena, katalog postaci, postać, katalog miejsc,
+  miejsce, notatka ogólna, pomiń. Rodzic może być dalej na liście lub w drugim
+  podkatalogu. Walidacja odrzuca cykle i niezgodne typy rodziców.
+- Postacie i miejsca trafiają do swoich sekcji; notatki ogólne do Whiteboard.
+  researchFolders oraz folderId zachowują grupy kart i ich zagnieżdżenia.
+  Nagłówki katalogów materiałów otwierają edycję tytułu i treści.
+- project.scrivener.version=2 przechowuje względną ścieżkę, rolę, format
+  i identyfikator elementu. ZIP oraz synchronizacja Atramentu zachowują
+  te dane; starsze mapowania version=1 pozostają obsługiwane.
+- Prywatne scrivener-binding:<projectId> zawiera dawny identyfikator lokalny
+  lub {type:'drive',folderId,account,identities}. IDs Drive nie są eksportowane.
+  Nowy plik chmurowy pod starą nazwą nie zastępuje źródłowej tożsamości.
+- Zapisz / Ctrl+S dla powiązanego projektu najpierw zapisuje lokalną pracę,
+  a potem pokazuje podgląd źródeł. Po potwierdzeniu zapisuje wyłącznie istniejące
+  powiązane pliki. Nowe elementy Atramentu nie tworzą plików w eksporcie.
+- TXT zachowuje kodowanie, BOM i zakończenia wierszy. Zmieniony RTF jest
+  zapisywany jako tekst Unicode RTF z akapitami; style fontów nie są odtwarzane.
+  Nietknięte RTF nie są przepisywane. RTF z osadzonymi obiektami lub przypisami
+  jest czytany, ale jego zapis tekstowy jest blokowany, aby zachować te dane.
+- static/scrivener-format.js to samodzielny kodek RTF; scrivener-paths.js
+  sprawdza względne ścieżki. Native desktop i Android SAF obsługują Draft/Notes,
+  kopie bajtów i odrzucanie zmiany typu TXT/RTF. Nie tworzą brakujących źródeł.
+- Drive używa jawnie zatwierdzonego zakresu drive, listy folderów lub linku,
+  pobrania przed edycją, kontroli konta i warunkowego PATCH istniejących IDs.
+  Prywatne writeBackups w scrivener-drive:<projectId> zachowują do 3 kopii
+  oryginalnych bajtów, maksymalnie 140 MB Base64. Offline pozostawia projekt
+  lokalnie i zgłasza brak synchronizacji. Osobne porównanie lokalny–Drive
+  nadal działa dla lokalnie powiązanych eksportów i wszystkich ról źródeł.
+- Przykłady użytkownika na dysku mają Notes w TXT, także na wskazanym Drive;
+  rzeczywisty format jest zachowany, bez zamiany TXT na RTF. Odczytano strukturę
+  obu folderów Drive. Lokalne próbki: 86 oraz 36 plików, tylko odczyt i SHA-256
+  przed/po. Testy zapisu używają syntetycznych katalogów i atrapy REST.
+- Wyniki: 4 unittest PASS, pełny browser_checks.py PASS, w tym 21 nowych
+  kontroli modelu/RTF, wybór Drive, nieaktualne podglądy, podmiana IDs, offline
+  i most JSON Androida na tablecie. Test natywny Windows PASS: rzeczywisty
+  zapis Notes/*.rtf i niezależny czytnik .NET RichTextBox dla polskich znaków/emoji.
+- Przebudowano Windows ZIP, Linux DEB oraz Android APK 1.3.0, versionCode=4,
+  zachowując lokalny klucz Androida. Kontrola zgodności zasobów, podpis APK
+  i sumy kontrolne PASS. Brak testu rzeczywistego konta Google, tabletu i runtime
+  Linuxa. Dokumentacja: docs/SCRIVENER.md i instrukcje instalatorów.
+
+2026-10-25 — SCRIVENER: TWORZENIE PROJEKTU WYŁĄCZNIE Z PLIKÓW TXT
+
+- Usunięto import oryginalnych projektów .scriv/.scrivx: parser RTF/XML,
+  podgląd importu, komunikaty PL/EN oraz odczyt źródła na desktopie i Androidzie.
+- Pozostają import folderu synchronizacyjnego TXT, klasyfikacja i drzewo,
+  mapowanie nazw, zapis z podglądem różnic oraz synchronizacja TXT z Drive.
+  Wcześniej zapisane projekty Atramentu nadal są otwierane bez migracji.
+- Usunięto testy wycofanej funkcji. Testy mapowania korzystają ze zwykłego
+  projektu Atramentu importowanego przez ZIP i zachowują kontrolę zapisu,
+  konfliktów, anulowania, restartu oraz obu kierunków synchronizacji TXT.
+- Uaktualniono README, instrukcję Androida i docs/SCRIVENER.md.
+- Skrypty budowania usuwają nieaktualne pliki z własnych katalogów
+  wygenerowanych zasobów, aby poprzednie kopie importera nie trafiały do paczek.
+- Cache PWA v15. Zapisz pracę i zamknij wszystkie okna aplikacji, aby
+  przeglądarka mogła przejść na nowy komplet plików.
+- Sprawdzenia: 4 unittest PASS, pełny browser_checks.py PASS,
+  test natywny Windows PASS, kompilacja i podpis APK PASS.
+- Przebudowano Windows ZIP, Linux DEB i Android APK; check_packages.py PASS,
+  z kontrolą zgodności źródeł i braku wycofanego importera. Android zachowuje
+  dotychczasowy lokalny klucz podpisujący. Sumy i raport w installers/.
+  Brak testu fizycznego tabletu, rzeczywistego konta Google i runtime Linuxa.
 
 2026-10-23 — PRZEŁĄCZNIK KONTRASTU INTERFEJSU
 

@@ -76,7 +76,11 @@ def run_scrivener_checks(browser,url):
     page=context.new_page();page.on('pageerror',lambda error:errors.append(str(error)))
     try:
         page.goto(url);page.wait_for_selector('#app[aria-busy="false"]')
-        page.locator('[data-action="scrivener-menu"]').click();page.locator('[data-action="scrivener-import"]').click()
+        assert page.locator('.scrivener-controls [data-action="scrivener-save"]').count()==0
+        page.locator('[data-action="scrivener-menu"]').click()
+        assert page.locator('[data-action="scrivener-project-import"]').count()==0
+        assert page.locator('#dialog-body > p').inner_text()=='Utwórz projekt z plików eksportu Scrivener. Wybierz źródło lokalne lub Google Drive'
+        page.locator('[data-action="scrivener-import"]').click();page.locator('[data-action="scrivener-import-local"]').click()
         page.wait_for_selector('[data-source-index="5"]')
         page.locator('#dialog button[type="submit"]').click();assert page.locator('#form-error').inner_text()
         page.locator('#scrivener-suggest').click()
@@ -91,7 +95,7 @@ def run_scrivener_checks(browser,url):
         assert project['nodes'][1]['type']=='part';assert project['nodes'][2]['parent']==project['nodes'][1]['id']
         assert page.evaluate('sourceWrites.length')==0
         page.locator('#editor').fill('Tekst zmieniony w Atramencie\nNowy wiersz\n')
-        page.locator('.scrivener-controls [data-action="scrivener-save"]').click();page.wait_for_selector('input[name="file"]')
+        page.locator('[data-action="scrivener-menu"]').click();page.locator('#dialog [data-action="scrivener-save"]').click();page.wait_for_selector('input[name="file"]')
         assert page.locator('.diff-add').count()>0;assert page.evaluate('sourceWrites.length')==0
         page.locator('input[name="file"]').check();page.locator('#dialog button[type="submit"]').click();page.wait_for_function("()=>!document.querySelector('#dialog').open")
         assert page.evaluate('sourceWrites')==['3 Scena [3].txt']
@@ -99,8 +103,9 @@ def run_scrivener_checks(browser,url):
         assert saved==b'\xef\xbb\xbf'+'Tekst zmieniony w Atramencie\r\n\r\nNowy wiersz\r\n\r\n'.encode(),repr(saved)
         assert page.evaluate('sourceFiles[0].base64')==''
         page.reload();page.wait_for_selector('#app[aria-busy="false"]')
-        assert page.locator('.scrivener-controls [data-action="scrivener-save"]').is_enabled()
-        page.locator('[data-action="scrivener-menu"]').click();page.locator('[data-action="scrivener-drive"]').click()
+        page.locator('[data-action="scrivener-menu"]').click()
+        assert page.locator('#dialog [data-action="scrivener-save"]').is_enabled()
+        page.locator('[data-action="scrivener-drive"]').click()
         page.locator('[data-action="scrivener-connect"]').click();page.wait_for_function("()=>testState.settings?.driveScope==='https://www.googleapis.com/auth/drive'&&document.querySelector('#toast').textContent.includes('Połączono')")
         page.locator('[name="scrivenerRemoteFolder"]').fill('https://drive.google.com/drive/folders/scrivener-root')
         page.locator('#dialog button[type="submit"]').click();page.wait_for_function("()=>document.querySelector('#dialog-title').textContent.includes('Podgląd')||document.querySelector('#form-error')?.textContent")
@@ -117,7 +122,7 @@ def run_scrivener_checks(browser,url):
         assert page.evaluate("testState.project.files[testState.project.scrivener.entries[3].fileId].text")=='Nowa scena z chmury 🪶\n'
         # A changed local file invalidates an already-approved comparison.
         page.evaluate("sourceFiles[2].base64=btoa('External edit');sourceFiles[2].modifiedTime+=1000")
-        page.locator('.scrivener-controls [data-action="scrivener-save"]').click();page.wait_for_selector('input[name="file"]')
+        page.locator('[data-action="scrivener-menu"]').click();page.locator('#dialog [data-action="scrivener-save"]').click();page.wait_for_selector('input[name="file"]')
         page.evaluate("sourceFiles[2].base64=btoa('Concurrent external edit')")
         page.locator('input[name="file"]').check();page.locator('#dialog button[type="submit"]').click()
         page.wait_for_function("()=>document.querySelector('#form-error').textContent.includes('Stale')")

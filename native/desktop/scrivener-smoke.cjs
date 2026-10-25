@@ -2,7 +2,6 @@
 const fs=require('node:fs/promises'),path=require('node:path'),assert=require('node:assert/strict'),crypto=require('node:crypto');
 const {dialog}=require('electron');
 const {ScrivenerStore}=require('./scrivener-store.cjs');
-const {readScrivenerProject}=require('./scrivener-project.cjs');
 const hash=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
 async function run(window,store,directory,wait){
   const source=path.join(directory,'Scrivener fixture'),privateRoot=path.join(directory,'scrivener-test-data');await fs.mkdir(source);
@@ -20,39 +19,49 @@ async function run(window,store,directory,wait){
   const originalPicker=dialog.showOpenDialog;
   try{
     dialog.showOpenDialog=async()=>({canceled:false,filePaths:[source]});
-    await window.webContents.executeJavaScript("document.querySelector('[data-action=scrivener-menu]').click();document.querySelector('[data-action=scrivener-import]').click()");
+    assert.equal(await window.webContents.executeJavaScript("window.atramentHost.request('scrivenerProjectChoose').then(()=>false,error=>error.message.includes('Unsupported native operation'))"),true);
+    await window.webContents.executeJavaScript("document.querySelector('[data-action=scrivener-menu]').click();document.querySelector('[data-action=scrivener-import]').click();document.querySelector('[data-action=scrivener-import-local]').click()");
     await wait(window,"document.querySelectorAll('[data-source-index]').length===3");
     await window.webContents.executeJavaScript("document.querySelector('#scrivener-suggest').click();const role=document.querySelector('.scrivener-role');role.value='part';role.dispatchEvent(new Event('change'));document.querySelector('#dialog form').requestSubmit()");
     await wait(window,"!document.querySelector('#dialog').open");
     const project=await store.getState({key:'project'});assert.equal(project.scrivener.entries.length,3);assert.equal(project.nodes.length,4);assert.equal(Object.keys(project.files).length,1);
     const binding=await store.getState({key:'scrivener-binding:'+project.id});assert.ok(binding);
-    await window.webContents.executeJavaScript("const editor=document.querySelector('#editor');editor.textContent='Edycja natywna';editor.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText'}));document.querySelector('.scrivener-controls [data-action=scrivener-save]').click()");
+    await window.webContents.executeJavaScript("const editor=document.querySelector('#editor');editor.textContent='Edycja natywna';editor.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText'}));document.querySelector('[data-action=scrivener-menu]').click();document.querySelector('#dialog [data-action=scrivener-save]').click()");
     await wait(window,"document.querySelector('input[name=file]')!==null");
     await window.webContents.executeJavaScript("document.querySelector('input[name=file]').checked=true;document.querySelector('#dialog form').requestSubmit()");
     await wait(window,"!document.querySelector('#dialog').open");
     assert.equal(await fs.readFile(path.join(source,sceneName),'utf8'),'\ufeffEdycja natywna');
     assert.deepEqual((await fs.readdir(source)).sort(),['1 Akt [0].txt','2 Rozdział [1].txt',sceneName].sort());
     assert.equal((await fs.stat(path.join(source,'1 Akt [0].txt'))).size,0);
-    await window.webContents.reload();await wait(window,"document.querySelector('#app')?.getAttribute('aria-busy')==='false' && document.querySelector('.scrivener-controls [data-action=scrivener-save]')?.disabled===false");
-    assert.equal((await store.getState({key:'project'})).scrivener.entries[2].name,sceneName);
-    const projectSource=path.join(directory,'Novel.scriv'),ids=Array.from({length:7},()=>crypto.randomUUID().toUpperCase());
-    await fs.mkdir(path.join(projectSource,'Files','Data'),{recursive:true});
-    const item=(i,title,type,children='')=>`<BinderItem UUID="${ids[i]}" Type="${type}"><Title>${title}</Title><Children>${children}</Children></BinderItem>`;
-    const manifest='<ScrivenerProject><Binder>'+item(0,'Manuscript','DraftFolder',item(1,'Część I','Folder',item(2,'Rozdział 1','Folder',item(3,'Scena','Text'))))+item(4,'Characters','Folder',item(5,'Zuri - dziecko','Text'))+item(6,'Places','Folder')+'</Binder></ScrivenerProject>';
-    await fs.writeFile(path.join(projectSource,'Novel.scrivx'),manifest);
-    for(const [i,text] of [[3,'Scena z projektu'],[5,'Zuri']]){await fs.mkdir(path.join(projectSource,'Files','Data',ids[i]));await fs.writeFile(path.join(projectSource,'Files','Data',ids[i],'content.rtf'),`{\\rtf1\\ansi ${text}}`);}
-    await fs.writeFile(path.join(projectSource,'Files','Data',ids[5],'synopsis.txt'),'Bohaterka z krótkiego opisu.');
-    const read=await readScrivenerProject(projectSource);assert.equal(read.files.length,4);assert.equal(read.label,'Novel.scriv');
-    const sourceHashes=read.files.map(file=>[file.name,hash(Buffer.from(file.base64,'base64'))]);
-    dialog.showOpenDialog=async()=>({canceled:false,filePaths:[projectSource]});
-    await window.webContents.executeJavaScript("document.querySelector('[data-action=scrivener-menu]').click();document.querySelector('[data-action=scrivener-project-import]').click()");
-    await wait(window,"document.querySelector('[name=scrivenerProjectTitle]')!==null");
-    await window.webContents.executeJavaScript("document.querySelector('#dialog form').requestSubmit()");
-    await wait(window,"!document.querySelector('#dialog').open");
-    const imported=await store.getState({key:'project'});assert.equal(imported.nodes.length,4);assert.equal(imported.characters[0].name,'Zuri');assert.equal(imported.characters[0].description,'Bohaterka z krótkiego opisu.');assert.equal(Object.hasOwn(imported,'scrivener'),false);
-    for(const [name,digest] of sourceHashes)assert.equal(hash(await fs.readFile(path.join(projectSource,...name.split('/')))),digest);
     await window.webContents.reload();await wait(window,"document.querySelector('#app')?.getAttribute('aria-busy')==='false'");
-    assert.equal((await store.getState({key:'project'})).characters[0].name,'Zuri');
+    assert.equal(await window.webContents.executeJavaScript("document.querySelector('.scrivener-controls [data-action=scrivener-save]')===null"),true);
+    await window.webContents.executeJavaScript("document.querySelector('[data-action=scrivener-menu]').click()");
+    assert.equal(await window.webContents.executeJavaScript("document.querySelector('#dialog [data-action=scrivener-save]')?.disabled===false"),true);
+    await window.webContents.executeJavaScript("document.querySelector('#dialog-close').click()");
+    assert.equal((await store.getState({key:'project'})).scrivener.entries[2].name,sceneName);
+    // Whole-export import: real nested files, empty RTF markers and source-only writes.
+    const exported=path.join(directory,'Export Draft Notes');
+    await fs.mkdir(path.join(exported,'Draft'),{recursive:true});await fs.mkdir(path.join(exported,'Notes'));
+    const rtf=Buffer.from('{\\rtf1\\ansi Original description}');
+    for(const [name,bytes] of [['Draft/1 Scene.txt',Buffer.from('A scene')],['Draft/2 Empty.txt',Buffer.alloc(0)],['Notes/1 Characters.rtf',Buffer.alloc(0)],['Notes/2 Mira.rtf',rtf],['Notes/3 Plan.rtf',Buffer.from('{\\rtf1\\ansi A plan}')]])await fs.writeFile(path.join(exported,...name.split('/')),bytes);
+    const nested=await backend.bind('export-binding',exported);assert.equal(nested.files.length,5);
+    await assert.rejects(backend.write('export-binding',[{name:'Notes/2 Mira.rtf',expectedHash:hash(rtf),base64:Buffer.from('Invalid plain text replacement').toString('base64')}]));
+    await assert.rejects(backend.write('export-binding',[{name:'Notes/../escape.rtf',expectedHash:hash(rtf),base64:''}]));
+    assert.deepEqual(await fs.readFile(path.join(exported,'Notes/2 Mira.rtf')),rtf);
+    dialog.showOpenDialog=async()=>({canceled:false,filePaths:[exported]});
+    await window.webContents.executeJavaScript("document.querySelector('[data-action=scrivener-menu]').click();document.querySelector('[data-action=scrivener-import]').click();document.querySelector('[data-action=scrivener-import-local]').click()");
+    await wait(window,"document.querySelectorAll('[data-source-index]').length===5");
+    await window.webContents.executeJavaScript("(()=>{const roles=['scene','scene','characterFolder','character','note'];document.querySelectorAll('.scrivener-role').forEach((select,i)=>{select.value=roles[i];select.dispatchEvent(new Event('change'));});document.querySelector('#dialog form').requestSubmit();})()");
+    await wait(window,"!document.querySelector('#dialog').open");
+    const whole=await store.getState({key:'project'});assert.equal(whole.scrivener.version,2);assert.equal(whole.characters.length,1);assert.equal(whole.whiteboard.length,1);assert.equal(whole.researchFolders.length,1);
+    await window.webContents.executeJavaScript("document.querySelector('[data-kind=characters][data-action=entity]').click();document.querySelector('textarea[name=description]').value='Nowy opis Żółć 🪶';document.querySelector('#dialog form').requestSubmit()");
+    await wait(window,"!document.querySelector('#dialog').open");
+    await window.webContents.executeJavaScript("document.querySelector('[data-action=save]').click()");await wait(window,"document.querySelector('input[name=file]')!==null");
+    await window.webContents.executeJavaScript("document.querySelector('input[name=file]').checked=true;document.querySelector('#dialog form').requestSubmit()");await wait(window,"!document.querySelector('#dialog').open");
+    const updated=await fs.readFile(path.join(exported,'Notes/2 Mira.rtf'));assert.ok(updated.toString().startsWith('{\\rtf1'));
+    assert.equal(await window.webContents.executeJavaScript(`import('/static/scrivener-format.js').then(module=>module.readRTF(Uint8Array.from(atob('${updated.toString('base64')}'),char=>char.charCodeAt(0))).text)`),'Nowy opis Żółć 🪶');
+    assert.equal((await fs.readdir(path.join(exported,'Notes'))).length,3);
+    assert.equal(await fs.readFile(path.join(exported,'Draft/1 Scene.txt'),'utf8'),'A scene');
   }finally{dialog.showOpenDialog=originalPicker;}
 }
 module.exports={run};

@@ -25,7 +25,6 @@ public final class MainActivity extends Activity {
     private static final int PICK_FILES=10,PICK_FOLDER=11,DOWNLOAD=12,AUTHORIZE=13,PICK_SCRIVENER=14;
     private Integer scrivenerRequest;
     private String scrivenerBinding;
-    private boolean scrivenerProjectImport;
     private WebView web;
     private android.widget.FrameLayout layout;
     private final ExecutorService io=Executors.newSingleThreadExecutor();
@@ -96,7 +95,7 @@ public final class MainActivity extends Activity {
                 JSONObject request=new JSONObject(message);id=request.getInt("id");String method=request.getString("method");JSONObject payload=request.getJSONObject("payload");
                 final int requestId=id;
                 switch(method){
-                    case "scrivenerChoose":case "scrivenerProjectChoose":runOnUiThread(()->{if(scrivenerRequest!=null){reply(requestId,null,new IOException("Folder picker is already open"));return;}scrivenerRequest=requestId;scrivenerProjectImport=method.equals("scrivenerProjectChoose");scrivenerBinding=payload.optString("bindingId");int flags=Intent.FLAG_GRANT_READ_URI_PERMISSION;if(!scrivenerProjectImport)flags|=Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION;startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(flags),PICK_SCRIVENER);});break;
+                    case "scrivenerChoose":runOnUiThread(()->{if(scrivenerRequest!=null){reply(requestId,null,new IOException("Folder picker is already open"));return;}scrivenerRequest=requestId;scrivenerBinding=payload.optString("bindingId");int flags=Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION;startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(flags),PICK_SCRIVENER);});break;
                     case "scrivenerRead":reply(id,new ScrivenerFiles(MainActivity.this).read(payload.getString("bindingId")),null);break;
                     case "scrivenerWrite":reply(id,new ScrivenerFiles(MainActivity.this).write(payload.getString("bindingId"),payload.getJSONArray("operations")),null);break;
                     case "close":runOnUiThread(()->finish());break;
@@ -187,9 +186,9 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
-        if(request==PICK_SCRIVENER&&scrivenerRequest!=null){int id=scrivenerRequest;String binding=scrivenerBinding;boolean projectImport=scrivenerProjectImport;scrivenerRequest=null;
+        if(request==PICK_SCRIVENER&&scrivenerRequest!=null){int id=scrivenerRequest;String binding=scrivenerBinding;scrivenerRequest=null;
             if(result!=RESULT_OK||data==null){reply(id,null,null);return;}
-            Uri uri=data.getData();int flags=data.getFlags();io.execute(()->{try{ScrivenerFiles files=new ScrivenerFiles(this);if(projectImport)reply(id,files.readProject(uri),null);else{files.bind(binding,uri,flags);reply(id,files.read(binding),null);}}catch(Exception error){reply(id,null,error);}});return;
+            Uri uri=data.getData();int flags=data.getFlags();io.execute(()->{try{ScrivenerFiles files=new ScrivenerFiles(this);files.bind(binding,uri,flags);reply(id,files.read(binding),null);}catch(Exception error){reply(id,null,error);}});return;
         }
         if(request==PICK_FILES&&fileChooser!=null){
             ArrayList<Uri> uris=new ArrayList<>();if(result==RESULT_OK&&data!=null){if(data.getClipData()!=null)for(int i=0;i<data.getClipData().getItemCount();i++)uris.add(data.getClipData().getItemAt(i).getUri());else if(data.getData()!=null)uris.add(data.getData());}

@@ -10,13 +10,15 @@ import {createWhiteboard} from './whiteboard.js';
 import {ProjectFolder} from './project-folder.js';
 import {isNative,nativePlatform,nativeRequest} from './native.js';
 import {createScrivener} from './scrivener-ui.js';
+import {createWritingStats,localDay,untilMidnight} from './writing-stats.js';
 
 const $=selector=>document.querySelector(selector),drive=new Drive(),projectFolder=new ProjectFolder();
 let project,settings={clientId:'',destination:'local',font:'serif',size:20,zoom:100,highlights:true,highContrast:false,sidebarWidth:null,language:'pl',notesOpen:false,notesWidth:300},ui={closed:new Set(['files']),collapsed:new Set(),query:''};
 let saveTimer,toastTimer,writeQueue=Promise.resolve(),persistedRevision=-1,persistedId='',saveFailed=false,syncing=false,locked=false,installPrompt;
-let lastDocumentText='',noteSelection=null,pastePending=false;
+let lastDocumentText='',noteSelection=null,pastePending=false,midnightTimer;
+const writingStats=createWritingStats();
 let syncTimer,syncRetryAt=0,syncFailures=0,syncConflict=null,authRequired=false,discoveryShown=false,composing=false;
-const editor=new WritingEditor($('#editor'),text=>{if(!project || locked)return;const file=project.files[project.activeFile];if(file && file.text!==text){const next=editor.documentText();rebaseNotes(project.notes,file.id,lastDocumentText,next);lastDocumentText=next;noteSelection=null;file.text=text;change(false);notesPanel.render();}});
+const editor=new WritingEditor($('#editor'),text=>{if(!project || locked)return;const file=project.files[project.activeFile];if(file && file.text!==text){const next=editor.documentText();rebaseNotes(project.notes,file.id,lastDocumentText,next);lastDocumentText=next;noteSelection=null;writingStats.recordEdit(project,file.id,file.text,text);file.text=text;change(false);notesPanel.render();}});
 const notesPanel=new NotesPanel({app:$('#app'),workspace:$('.workspace'),panel:$('#notes-panel'),list:$('#notes-list'),separator:$('#notes-resizer'),toggle:$('#notes-toggle'),getProject:()=>project,getSettings:()=>settings,savePreferences:()=>saveSettings(),isLocked:()=>locked,report});
 const focusMode=createFocusMode({app:$('#app'),editor:editor.element,button:$('#focus-button'),chrome:$('#editor-chrome'),edge:$('#focus-reveal'),notify:toast});
 applyTranslations();
@@ -110,6 +112,22 @@ separator.addEventListener('dblclick',()=>{if(!locked){settings.sidebarWidth=nul
 window.addEventListener('resize',applySidebarWidth);
 
 function section(key,title,count,body){return `<section class="section ${ui.closed.has(key)&&!ui.query?'closed':''}"><div class="section-heading"><button class="section-toggle" data-action="section" data-key="${key}" aria-expanded="${!ui.closed.has(key)||!!ui.query}"><span class="caret">⌄</span>${title}<span class="section-count">${count}</span></button><button class="icon-button" data-action="add-${key}" aria-label="${esc(t('section.add',{title}))}" title="${esc(t('section.add',{title}))}">+</button></div><div class="section-body">${body}</div></section>`;}
+function researchGroups(kind,items,row,showEmpty=true){
+  const folders=(project.researchFolders||[]).filter(folder=>folder.kind===kind);
+  function group(parent,depth=0){
+    if(depth>100)return '';
+    return items.filter(item=>(item.folderId||null)===parent).map(row).join('')+folders.filter(folder=>folder.parent===parent).map(folder=>{const content=group(folder.id,depth+1);return content||showEmpty?`<details class="research-folder" open><summary><button class="quiet-button" data-action="research-folder" data-id="${folder.id}">${esc(folder.title)}</button></summary>${content}</details>`:'';}).join('');
+  }
+  return group(null);
+}
+function researchFolderDialog(id){
+  const source=project,folder=project.researchFolders?.find(item=>item.id===id);if(!folder)return;
+  showDialog(t('scrivener.groupTitle'),formShell(field(t('title'),input('title',folder.title,'required maxlength="150"'))+field(t('entity.description'),`<textarea name="description" rows="8">${esc(folder.description)}</textarea>`)),async data=>{
+    if(project!==source)throw new Error(t('scrivener.stale'));
+    const title=data.get('title').trim();if(!title)throw new Error(t('title.required'));
+    folder.title=title;folder.description=data.get('description');change();await persist();$('#dialog').close();
+  });
+}
 function renderSidebar(){
   $('#project-name').textContent=project.title;$('#project-subtitle').textContent=kindLabel(project.kind);
   const query=ui.query.toLocaleLowerCase('pl');const matches=text=>text.toLocaleLowerCase('pl').includes(query);
@@ -122,11 +140,13 @@ function renderSidebar(){
   const fileList=Object.values(project.files).filter(f=>matches(f.name)||matches(f.title));
   const files=fileList.map(f=>`<div class="file-row ${f.id===project.activeFile?'active':''}"><span class="tree-icon">▧</span><button class="row-label" data-action="file-open" data-id="${f.id}" title="${esc(f.name)}">${esc(f.name)}</button>${noteCounter(f.id)}<button class="row-more" data-action="file-edit" data-id="${f.id}" aria-label="${esc(t('file.propertiesName',{name:f.name}))}">•••</button></div>`).join('')+
     [['characters','bohaterowie.txt'],['places','miejsca.txt']].filter(([,name])=>matches(name)).map(([kind,name])=>`<div class="file-row"><span class="tree-icon">▧</span><button class="row-label" data-action="registry" data-kind="${kind}">${name}</button></div>`).join('');
+  const characterRow=c=>`<div class="entity-row"><span class="entity-avatar">${esc(c.name.split(' ').map(n=>n[0]).slice(0,2).join(''))}</span><button class="row-label" data-action="entity" data-kind="characters" data-id="${c.id}">${esc(c.name)}</button></div>`;
   const characters=Object.entries(GROUPS).map(([group,title])=>{
-    const entities=project.characters.filter(c=>c.group===group && matches([c.name,...c.aliases,c.description].join(' ')));
-    return `<div class="group-label">${esc(t(title))} <span>· ${entities.length}</span></div>${entities.map(c=>`<div class="entity-row"><span class="entity-avatar">${esc(c.name.split(' ').map(n=>n[0]).slice(0,2).join(''))}</span><button class="row-label" data-action="entity" data-kind="characters" data-id="${c.id}">${esc(c.name)}</button></div>`).join('')}${!entities.length&&!query?empty(t('empty.people')):''}`;
+    const entities=project.characters.filter(c=>c.group===group&&matches([c.name,...c.aliases,c.description].join(' ')));
+    return `<div class="group-label">${esc(t(title))} <span>· ${entities.length}</span></div>`+researchGroups('characters',entities,characterRow,group==='secondary')+(entities.length||query?'':empty(t('empty.people')));
   }).join('');
-  const places=project.places.filter(p=>matches([p.name,...p.aliases,p.description].join(' '))).map(p=>`<div class="entity-row"><span class="entity-avatar place">⌖</span><button class="row-label" data-action="entity" data-kind="places" data-id="${p.id}">${esc(p.name)}</button></div>`).join('');
+  const placeRow=p=>`<div class="entity-row"><span class="entity-avatar place">⌖</span><button class="row-label" data-action="entity" data-kind="places" data-id="${p.id}">${esc(p.name)}</button></div>`;
+  const places=researchGroups('places',project.places.filter(p=>matches([p.name,...p.aliases,p.description].join(' '))),placeRow);
   $('#sidebar-content').innerHTML=section('tree',t('section.tree'),project.nodes.filter(n=>n.type==='scene').length,tree(null)||empty(t('empty.tree')))+
     section('files',t('section.files'),Object.keys(project.files).length+2,(files||empty(t('empty.files')))+`<button class="section-action" data-action="import-text">${t('file.import')}</button>`)+
     section('characters',t('section.characters'),project.characters.length,characters)+section('places',t('section.places'),project.places.length,places||empty(t('empty.places')))+
@@ -144,12 +164,33 @@ function renderDocument({loadText=true}={}){
   $('#document-meta').textContent=file?`${file.name}  ·  ${node?t('scene.linked'):t('scene.note')}`:t('scene.emptyMeta');
   editor.element.contentEditable=String(!!file && !locked);if(loadText){editor.load(file?.text||'');lastDocumentText=editor.documentText();noteSelection=null;}applySettings();renderCounts();document.title=`${file?.title||project.title} — Atrament`;
 }
-function renderCounts(){const counts=editor.counts();$('#word-count').textContent=`${counts.words.toLocaleString(locale())} ${t('count.words.'+new Intl.PluralRules(getLanguage()).select(counts.words))}`;$('#char-count').textContent=t('count.characters',{count:counts.characters.toLocaleString(locale())});}
+function renderCounts(){const counts=editor.counts();$('#word-count').textContent=`${counts.words.toLocaleString(locale())} ${t('count.words.'+new Intl.PluralRules(getLanguage()).select(counts.words))}`;$('#char-count').textContent=t('count.characters',{count:counts.characters.toLocaleString(locale())});renderWritingStats();}
+function renderWritingStats(){
+  if(!project)return;
+  const stats=project.writingStats,format=value=>value.toLocaleString(locale());
+  const daily=format(stats?.days[localDay()]||0),goal=stats?.goal==null?'N':format(stats.goal),total=format(writingStats.total(project));
+  $('#writing-daily').textContent=`${daily}/${goal}`;$('#writing-total').textContent=`(${total})`;
+  const label=t('writing.progress',{daily,goal:stats?.goal==null?t('writing.noGoal'):goal,total});
+  $('#writing-progress').title=label;$('#writing-progress').setAttribute('aria-label',label);
+}
+function refreshWritingDay(){
+  renderWritingStats();clearTimeout(midnightTimer);
+  midnightTimer=setTimeout(refreshWritingDay,untilMidnight()+50);
+}
+function writingGoalDialog(){
+  const source=project;
+  showDialog(t('writing.goalTitle'),formShell(field(t('writing.goalLabel'),input('goal',source.writingStats?.goal??'','type="number" min="1" max="9007199254740991" step="1" inputmode="numeric"'),t('writing.goalHint'))+`<p class="dialog-description">${t('writing.explanation')}</p>`),async data=>{
+    if(project!==source)throw new Error(t('whiteboard.projectChanged'));
+    const value=data.get('goal').trim(),goal=value===''?null:Number(value);
+    if(goal!==null&&(!Number.isSafeInteger(goal)||goal<1))throw new Error(t('writing.invalidGoal'));
+    project.writingStats??={goal:null,days:{}};project.writingStats.goal=goal;change(false);await persist();$('#dialog').close();
+  });
+}
 function renderSync(){
   const enabled=settings.destination==='drive';$('#sync-status').textContent=syncing?t('sync.busy'):!enabled?t('sync.local'):!navigator.onLine?t('sync.offline'):syncConflict===project.id?t('sync.conflict'):!drive.connected?t('sync.connect'):project.drive?.savedRevision===project.revision?t('sync.done'):t('sync.pending');
   $('#network-badge').innerHTML=`<i></i> ${navigator.onLine?t('network.local'):t('network.offline')}`;
 }
-function renderAll(){renderSidebar();renderDocument();renderSync();document.querySelectorAll('.scrivener-controls [data-action="scrivener-save"]').forEach(button=>button.disabled=!scrivener.canSync);}
+function renderAll(){renderSidebar();renderDocument();renderSync();}
 function openFile(id){if(!project.files[id])return;project.activeFile=id;renderSidebar();renderDocument();$('#app').classList.remove('sidebar-open');persist().catch(report);}
 
 function showDialog(title,body,submit){
@@ -246,6 +287,7 @@ function settingsDialog(){
 async function replaceProject(next,{background=false}={}){const previous=project,revision=project.revision;await persist();await backup(clone(project));if(project!==previous || project.revision!==revision || background&&($('#dialog').open||composing))throw new Error(t('project.changedDuringDownload'));project=next;syncConflict=null;persistedId='';persistedRevision=-1;ui.collapsed.clear();renderAll();await persist();if(!background)$('#dialog').close();notice();scheduleSync(5000);}
 async function exportProject(){const entries=projectEntries(project);download(createZip(entries),`${safeName(project.title)}.zip`);toast(t('project.exported'));}
 function scheduleSync(delay=0){clearTimeout(syncTimer);if(project&&settings.destination==='drive'&&!locked)syncTimer=setTimeout(()=>syncProject({automatic:true}).catch(report),delay);}
+async function saveCurrent(){return project.scrivener?.entries.length?scrivener.save():syncProject();}
 async function syncProject({automatic=false,discover=false}={}){
   if(!project||locked)return;
   if(scrivener.busy){if(!automatic)toast(t('sync.alreadyBusy'));return;}
@@ -291,6 +333,7 @@ async function driveProjects(){showDriveProjects(await drive.projects());}
 async function backupsDialog(){const backups=await listBackups();showDialog(t('history.title'),`<p class="dialog-description">${t('history.hint')}</p>${backups.map(b=>`<div class="backup-row"><span>${esc(b.title)}<br><small>${new Date(b.date).toLocaleString(locale())}</small></span><button class="secondary-button" data-action="backup-restore" data-id="${esc(b.id)}">${t('history.restore')}</button></div>`).join('')||empty(t('history.empty'))}`);}
 
 const actions={
+  'writing-goal':()=>writingGoalDialog(),
   ...scrivener.actions,
   'projects-root-choose':async button=>{
     button.disabled=true;
@@ -318,7 +361,7 @@ const actions={
   'node-edit':el=>nodeDialog(el.dataset.id),'add-tree':()=>nodeDialog(),'add-files':()=>fileDialog(),
   'node-delete':el=>{const id=el.dataset.id;confirmDialog(t('node.deleteTitle'),t('node.deleteHint'),async()=>{const ids=descendants(project,id);project.nodes=project.nodes.filter(n=>!ids.has(n.id));change();renderAll();await persist();},t('node.delete'));},
   'file-open':el=>openFile(el.dataset.id),'file-edit':el=>fileDialog(el.dataset.id),'file-settings':()=>project.activeFile?fileDialog(project.activeFile):fileDialog(),
-  'file-delete':el=>confirmDialog(t('file.deleteTitle'),t('file.deleteHint'),async()=>{await backup(clone(project));delete project.files[el.dataset.id];project.notes=project.notes.filter(note=>note.fileId!==el.dataset.id);for(const node of project.nodes)if(node.fileId===el.dataset.id)delete node.fileId;project.activeFile=Object.keys(project.files)[0]||null;change();renderAll();await persist();},t('file.delete')),
+  'file-delete':el=>confirmDialog(t('file.deleteTitle'),t('file.deleteHint'),async()=>{await backup(clone(project));const file=project.files[el.dataset.id];if(file)writingStats.recordEdit(project,file.id,file.text,'');delete project.files[el.dataset.id];project.notes=project.notes.filter(note=>note.fileId!==el.dataset.id);for(const node of project.nodes)if(node.fileId===el.dataset.id)delete node.fileId;project.activeFile=Object.keys(project.files)[0]||null;change();renderAll();await persist();},t('file.delete')),
   'entity':el=>entityDialog(el.dataset.kind,el.dataset.id),'add-characters':()=>entityDialog('characters'),'add-places':()=>entityDialog('places'),
   'entity-delete':el=>confirmDialog(t('entity.deleteTitle'),t('entity.deleteHint'),async()=>{await backup(clone(project));project[el.dataset.kind]=project[el.dataset.kind].filter(e=>e.id!==el.dataset.id);change();applySettings();await persist();},t('remove')),
   'registry':el=>registryDialog(el.dataset.kind),
@@ -333,7 +376,7 @@ const actions={
   'note-delete':el=>confirmDialog(t('notes.deleteTitle'),t('notes.deleteHint'),async()=>{await backup(clone(project));project.notes=project.notes.filter(note=>note.id!==el.dataset.id);change();notesPanel.render();await persist();},t('notes.delete')),
   'note-jump':async el=>{const note=project.notes.find(note=>note.id===el.dataset.id);if(!note?.anchor)return;if(!editor.selectAnchor(note.anchor)){note.anchor.orphaned=true;change(false);notesPanel.render();await persist();toast(t('notes.orphaned'));}},
   'contrast':async()=>{settings.highContrast=!settings.highContrast;applyContrast();await putState('settings',settings);},
-  'save':()=>syncProject(),'highlights':async()=>{settings.highlights=!settings.highlights;await saveSettings();},
+  'save':()=>saveCurrent(), 'research-folder':button=>researchFolderDialog(button.dataset.id),'highlights':async()=>{settings.highlights=!settings.highlights;await saveSettings();},
   'focus':()=>focusMode.toggle(),
   'focus-exit':()=>focusMode.exit(),
   'copy':()=>clipboard(false),'cut':()=>clipboard(true),'paste':()=>pasteAtCursor(),
@@ -374,7 +417,7 @@ document.addEventListener('keydown',event=>{
   if((event.ctrlKey||event.metaKey)&&!event.altKey&&event.target.closest('#editor')&&['+','=','-','_','0'].includes(event.key)){
     event.preventDefault();if(!locked)setTextZoom(event.key==='0'?100:settings.zoom+(['+','='].includes(event.key)?10:-10)).catch(report);return;
   }
-  if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'){event.preventDefault();if(project&&!locked)syncProject().catch(report);}
+  if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'){event.preventDefault();if(project&&!locked)saveCurrent().catch(report);}
   if(event.key==='/' && !event.ctrlKey&&!event.metaKey&&!$('#dialog').open&&!event.target.closest('input,textarea,select,[contenteditable=true]')){event.preventDefault();$('#app').classList.add('sidebar-open');$('#search').focus();}
   if(event.key==='Escape'){$('#app').classList.remove('sidebar-open');if(!$('#dialog').open)focusMode.exit().catch(report);}
 });
@@ -395,7 +438,8 @@ window.addEventListener('offline',()=>{renderSync();if(settings.destination==='d
 window.addEventListener('online',()=>{renderSync();syncRetryAt=0;authRequired=false;scheduleSync(0);});
 window.addEventListener('focus',()=>scheduleSync(0));
 window.addEventListener('beforeunload',event=>{if(project&&!locked&&(saveFailed || persistedId!==project.id || persistedRevision!==project.revision)){recoverJournal();event.preventDefault();event.returnValue='';}});
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&project&&!locked){recoverJournal();persist().catch(report);}else scheduleSync(0);});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&project&&!locked){recoverJournal();persist().catch(report);}else{refreshWritingDay();scheduleSync(0);}});
+window.addEventListener('focus',refreshWritingDay);
 editor.element.addEventListener('compositionstart',()=>composing=true);
 editor.element.addEventListener('compositionend',()=>{composing=false;scheduleSync(5000);});
 $('#dialog').addEventListener('close',()=>scheduleSync(1000));
@@ -404,9 +448,9 @@ window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();ins
 async function start(){
   try{
     const [saved,preferences]=await Promise.all([getState('project'),getState('settings')]);if(preferences)settings={...settings,...preferences};setLanguage(settings.language);settings.language=getLanguage();applyTranslations();
-    project=saved||newProject('Zanim obudzi się miasto',true);project.notes??=[];project.whiteboard??=[];
+    project=saved||newProject('Zanim obudzi się miasto',true);project.notes??=[];project.whiteboard??=[];project.researchFolders??=[];project.writingStats??={goal:null,days:{}};
     try{const journal=JSON.parse(localStorage.getItem('atrament-recovery')||'null');if(journal&&journal.id===project.id&&journal.revision>project.revision){const recovered=validateProject(journal);recovered.drive=journal.drive;project=recovered;notice(t('recovery.done'));}}catch{notice(t('recovery.failed'),true);}
-    renderAll();await persist();if(saved)await backup(clone(project));
+    renderAll();refreshWritingDay();await persist();if(saved)await backup(clone(project));
     $('#app').setAttribute('aria-busy','false');
     scheduleSync(0);setInterval(()=>scheduleSync(0),30000);
     let lastBackup=project.revision;

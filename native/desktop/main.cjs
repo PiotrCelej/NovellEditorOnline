@@ -6,7 +6,6 @@ const {NativeStore,atomic}=require('./native-store.cjs');
 const {authorize}=require('./oauth.cjs');
 const {OAuthSession}=require('./oauth-session.cjs');
 const {ScrivenerStore}=require('./scrivener-store.cjs');
-const {readScrivenerProject}=require('./scrivener-project.cjs');
 protocol.registerSchemesAsPrivileged([{scheme:'atrament',privileges:{standard:true,secure:true,supportFetchAPI:true,corsEnabled:true}}]);
 app.setName('Atrament');
 app.setPath('userData',path.join(app.getPath('appData'),'Atrament'));
@@ -52,10 +51,6 @@ app.whenReady().then(async()=>{
   window.webContents.session.setPermissionRequestHandler((_contents,permission,callback)=>callback(['clipboard-read','clipboard-sanitized-write','fullscreen'].includes(permission)));
   ipcMain.handle('atrament:request',async(event,method,payload={})=>{
     if(!trusted(event))throw Error('Untrusted native request');
-    if(method==='scrivenerProjectChoose'){
-      const result=await dialog.showOpenDialog(window,{title:'Scrivener (.scriv)',properties:['openDirectory']});
-      if(result.canceled)return null;return readScrivenerProject(result.filePaths[0]);
-    }
     if(method==='scrivenerChoose'){
       const result=await dialog.showOpenDialog(window,{title:payload.title||'Scrivener',properties:['openDirectory']});
       if(result.canceled)return null;return scrivenerStore.bind(payload.bindingId,result.filePaths[0]);

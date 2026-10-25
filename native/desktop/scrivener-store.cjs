@@ -1,7 +1,10 @@
 'use strict';
 const fs=require('node:fs/promises'),path=require('node:path'),crypto=require('node:crypto');
 const {atomic,validId}=require('./native-store.cjs');
-const validName=name=>typeof name==='string'&&name.length<=255&&/\.txt$/i.test(name)&&!/[\\/\x00-\x1f<>:"|?*]/.test(name)&&name!=='.'&&name!=='..';
+const validName=name=>{
+  if(typeof name!=='string')return false;const parts=name.split('/'),leaf=parts.at(-1);
+  return parts.length<=2&&(parts.length===1||['Draft','Notes'].includes(parts[0]))&&leaf.length<=255&&/\.(txt|rtf)$/i.test(leaf)&&!/[\\/\x00-\x1f<>:"|?*]/.test(leaf)&&!/[. ]$/.test(leaf)&&! /^(con|prn|aux|nul|com[1-9]|lpt[1-9])\./i.test(leaf);
+};
 const hash=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
 class ScrivenerStore{
   constructor(directory){this.directory=directory;this.bindingsFile=path.join(directory,'scrivener-folders.json');this.queue=Promise.resolve();}
@@ -9,13 +12,22 @@ class ScrivenerStore{
   async bind(id,folder){if(!validId(id))throw Error('Invalid binding');const bindings=await this.bindings();bindings[id]=await fs.realpath(folder);await atomic(this.bindingsFile,JSON.stringify(bindings));return this.read(id);}
   async root(id){if(!validId(id))throw Error('Invalid binding');const folder=(await this.bindings())[id];if(!folder)throw Error('Select the Scrivener folder on this device');const root=await fs.realpath(folder);if(root!==folder)throw Error('The Scrivener folder has moved');return root;}
   async read(id){
-    const root=await this.root(id),files=[];let size=0;
-    for(const entry of await fs.readdir(root,{withFileTypes:true})){
-      if(!entry.isFile()||!validName(entry.name))continue;
-      const file=await fs.open(path.join(root,entry.name),'r');
-      try{const stat=await file.stat();if(stat.size>10*1024*1024)throw Error('Scrivener file exceeds 10 MB');size+=stat.size;if(size>100*1024*1024||files.length>=2000)throw Error('Scrivener folder exceeds limits');const bytes=await file.readFile();files.push({name:entry.name,base64:bytes.toString('base64'),modifiedTime:stat.mtimeMs});}finally{await file.close();}
+    const root=await this.root(id),files=[],entries=await fs.readdir(root,{withFileTypes:true}),names=new Set();let size=0;
+    const directories=entries.filter(entry=>['Draft','Notes'].includes(entry.name));
+    for(const entry of directories)if(entry.isSymbolicLink()||!entry.isDirectory())throw Error('Unsafe Scrivener export directory');
+    const groups=directories.length?directories.map(entry=>({prefix:entry.name+'/',root:path.join(root,entry.name)})):[{prefix:'',root}];
+    for(const group of groups)for(const entry of await fs.readdir(group.root,{withFileTypes:true})){
+      const name=group.prefix+entry.name;if(!entry.isFile()||!validName(name))continue;
+      if(names.has(name.toLowerCase()))throw Error('Duplicate Scrivener path');names.add(name.toLowerCase());
+      const file=await fs.open(await this.safeFile(root,name),'r');
+      try{const stat=await file.stat();if(stat.size>10*1024*1024)throw Error('Scrivener file exceeds 10 MB');size+=stat.size;if(size>100*1024*1024||files.length>=2000)throw Error('Scrivener folder exceeds limits');const bytes=await file.readFile();files.push({name,base64:bytes.toString('base64'),modifiedTime:stat.mtimeMs});}finally{await file.close();}
     }
     return {bindingId:id,label:path.basename(root),files};
+  }
+  async safeFile(root,name){
+    if(!validName(name))throw Error('Invalid Scrivener path');const file=path.join(root,...name.split('/')),parent=path.dirname(file);
+    if(parent!==root&&await fs.realpath(parent)!==parent)throw Error('Unsafe Scrivener directory');
+    const stat=await fs.lstat(file);if(!stat.isFile()||stat.isSymbolicLink()||await fs.realpath(file)!==file)throw Error('Unsafe Scrivener file');return file;
   }
   async write(id,operations){
     if(!Array.isArray(operations)||operations.length>2000)throw Error('Invalid Scrivener write');
@@ -23,9 +35,11 @@ class ScrivenerStore{
     // Check every destination before writing any file. Never create or rename a source file.
     for(const operation of operations){
       if(!validName(operation.name)||seen.has(operation.name)||! /^[a-f0-9]{64}$/.test(operation.expectedHash)||typeof operation.base64!=='string')throw Error('Invalid Scrivener file');seen.add(operation.name);
-      const file=path.join(root,operation.name),stat=await fs.lstat(file);if(!stat.isFile()||stat.isSymbolicLink())throw Error('Scrivener file is missing or unsafe');
+      const file=await this.safeFile(root,operation.name);
       const original=await fs.readFile(file),bytes=Buffer.from(operation.base64,'base64');size+=original.length+bytes.length;if(size>200*1024*1024||bytes.length>10*1024*1024)throw Error('Scrivener write exceeds limits');
       if(hash(original)!==operation.expectedHash)throw Error('Scrivener file changed; compare again: '+operation.name);
+      const originalRTF=/\.rtf$/i.test(operation.name)||original.subarray(0,6).toString('ascii').startsWith('{\\rtf'),outputRTF=bytes.subarray(0,6).toString('ascii').startsWith('{\\rtf');
+      if(originalRTF!==outputRTF)throw Error('The source TXT/RTF format must be preserved');
       prepared.push({...operation,file,original,bytes});
     }
     const backup=path.join(this.directory,'scrivener-backups',crypto.randomUUID());await fs.mkdir(backup,{recursive:true});
@@ -33,7 +47,7 @@ class ScrivenerStore{
     const written=[];
     try{
       for(const entry of prepared){
-        const stat=await fs.lstat(entry.file);if(!stat.isFile()||stat.isSymbolicLink()||hash(await fs.readFile(entry.file))!==entry.expectedHash)throw Error('Scrivener file changed; compare again: '+entry.name);
+        await this.safeFile(root,entry.name);if(hash(await fs.readFile(entry.file))!==entry.expectedHash)throw Error('Scrivener file changed; compare again: '+entry.name);
         // Opening r+ guarantees that a missing target is never recreated.
         const handle=await fs.open(entry.file,'r+');
         try{if(hash(await handle.readFile())!==entry.expectedHash)throw Error('Scrivener file changed');await handle.write(entry.bytes,0,entry.bytes.length,0);await handle.truncate(entry.bytes.length);await handle.sync();}finally{await handle.close();}

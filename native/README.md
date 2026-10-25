@@ -12,9 +12,13 @@ Wydanie 1.1.0 dla wszystkich platform dodaje automatyczną synchronizację otwar
 
 Wersje synchronizacji pozostają niezmienne. Publikacja korzenia jest zapisywana lokalnie przed wysłaniem plików, aby ponowienie nie tworzyło duplikatów po przerwaniu pierwszego wysyłania. Jawny wybór rozgałęzienia może opublikować nową wersję z `parent` i dodatkowymi `merge0`, `merge1` itd., uwzględnianymi przez `heads()`. Limit 29 rozgałęzień respektuje 30 prywatnych właściwości Drive na plik. Stare wersje i kopia lokalna są zachowywane. Aktualizuj wszystkie urządzenia przed korzystaniem z tego protokołu rozstrzygania konfliktów.
 
-Wydanie 1.2.0 dodaje `ScrivenerStore` (desktop), `ScrivenerFiles` (Android SAF) i wspólne moduły `static/scrivener*.js`. Import tworzy niezależny projekt, a powiązanie nazw plików jest przenoszone w `project.scrivener`. Uchwyty folderu i lokalizacja Drive pozostają prywatną konfiguracją urządzenia. Zapis istniejących plików wymaga podglądu, kontroli SHA-256 i nie zmienia nazw. Osobna autoryzacja Scrivenera używa zakresu `drive`, zwykła nadal `drive.file`. Dokumentacja i ograniczenia: [Scrivener](../docs/SCRIVENER.md).
+Wydanie 1.2.0 dodaje `ScrivenerStore` (desktop), `ScrivenerFiles` (Android SAF) i wspólne moduły `static/scrivener*.js`. Import folderu synchronizacyjnego TXT tworzy niezależny projekt, a powiązanie nazw plików jest przenoszone w `project.scrivener`. Uchwyty folderu i lokalizacja Drive pozostają prywatną konfiguracją urządzenia. Zapis istniejących plików wymaga podglądu, kontroli SHA-256 i nie zmienia nazw. Osobna autoryzacja Scrivenera używa zakresu `drive`, zwykła nadal `drive.file`. Dokumentacja i ograniczenia: [Scrivener](../docs/SCRIVENER.md).
+
+Od 1.3.0 import eksportu czyta Draft/Notes, TXT i RTF. `project.scrivener.version=2` przechowuje względne ścieżki oraz role kart/notatek/katalogów; `researchFolders` i `folderId` zachowują grupy opisów. Wybór źródła lokalnego lub Drive jest prywatnym stanem urządzenia. Główny Zapisz dla powiązanego projektu otwiera podgląd zmian źródeł. RTF jest zapisywany jako tekst Unicode RTF; nietknięte pliki nie są przepisywane. Obie implementacje natywne dopuszczają tylko istniejące pliki z Draft/Notes, odrzucają zmianę typu TXT/RTF i zachowują kopie oryginałów.
 
 ## Budowanie na Windows
+
+Wersja 1.3.1 przechowuje cel i dzienne wyniki netto w `project.writingStats`, zapisywanym w `projekt.json`. Moduł `static/writing-stats.js` liczy tekst wyświetlany wyłącznie w unikalnych plikach scen. Zmiany z edytora i usunięcie pliku naliczają różnicę; import i synchronizacja aktualizują tylko sumę. Dzień jest lokalny dla urządzenia, reset widoku następuje o północy. Test: `python tests/writing_stats_checks.py`.
 
 Potrzebny Python 3.10+ i internet do pobrania oficjalnych środowisk. Z katalogu repozytorium:
 

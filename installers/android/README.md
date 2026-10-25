@@ -1,5 +1,7 @@
 # Atrament — tablet Android
 
+Wersja **1.3.1** dodaje licznik dzienny w górnym menu: **wynik netto/cel (suma słów w scenach)**. Kliknij licznik, aby ustawić cel; puste pole oznacza `N`. Dane są zapisywane z projektem w `projekt.json`.
+
 Wymagania: Android 8.0+ (API 26), tablet o szerokości co najmniej 600 dp i aktualny **Android System WebView**. Układ jest przeznaczony dla tabletów w orientacji pionowej i poziomej; sekcja boczna pozostaje dostępna obok tekstu. Telefony nie są celem tej wersji. APK działa na różnych architekturach procesora, bez osobnego Pythona, Node lub serwera. Google Play services i konto Google są potrzebne wyłącznie do synchronizacji Drive.
 
 ## Instalacja bez komputera
@@ -34,13 +36,15 @@ W Whiteboard wybierz **Folder projektu…**, wskaż współdzielony folder, np. 
 
 Po cofnięciu dostępu do folderu aplikacja zgłasza błąd, zachowując prywatną kopię; ponownie wybierz folder. Wcześniej zapisane pliki pozostają po usunięciu materiału w interfejsie. Ręczna edycja plików poza aplikacją nie jest automatycznie importowana. Starszy projekt z wersji przeglądarkowej przenieś przez ZIP.
 
-## Scrivener (od 1.2.0)
+## Eksport Scrivenera (od 1.3.0)
 
-Opcja **Scrivener → Importuj z projektu Scrivener** odczytuje cały katalog `.scriv` z plikiem `.scrivx` i `Files/Data`. Wskaż go w systemowym wyborze folderu, sprawdź strukturę i utwórz nowy projekt Atramentu ze scenami, bohaterami i miejscami. Odczytywane są również opisy `synopsis.txt`. Import nie zmienia źródła; tekst RTF jest przenoszony bez formatowania. Folder musi być dostępny na urządzeniu w całości.
+W **Scrivener → Importuj pliki Scrivener…** wybierz **Z dysku lokalnego…** i wskaż cały katalog zawierający **Draft** i **Notes**, albo wybierz **Z Google Drive…** i wskaż eksport na połączonym koncie. Lokalny wybór używa systemowego okna folderu i trwałych uprawnień SAF. Do importu z Drive potrzebne jest połączenie w oknie importu; aplikacja pobiera treść przed edycją.
 
-Po takim imporcie **Zapisz pliki Scrivener** i synchronizacja plików Scrivenera z Drive działają po powiązaniu z folderem TXT. Przy pierwszym użyciu wskaż ten folder w systemowym wyborze katalogu i potwierdź, która scena lub element struktury odpowiada któremu plikowi. Możesz poprawić propozycje i wybrać **Pomiń** dla elementów bez pliku. Powiązania są zapamiętywane; zmienisz je poleceniem **Scrivener → Zmień mapowanie plików TXT Scrivenera…**. Potwierdzenie mapowania nie zapisuje jeszcze tekstów do źródła.
+W jednym panelu przypisz pliki TXT/RTF jako części, rozdziały, katalogi, sceny, postacie, miejsca lub notatki. Możesz utworzyć katalogi grupujące postacie i miejsca. Puste pliki również mogą być scenami i kartami. Rodzice mogą znajdować się w obu podkatalogach i dalej na liście.
 
-Import folderu synchronizacyjnego TXT i jego ponowne powiązanie korzystają z systemowego wyboru katalogu oraz trwałej zgody SAF. Wszystkie pliki TXT można sklasyfikować w jednym panelu; **Zapisz pliki Scrivener** aktualizuje istniejące dokumenty pod oryginalnymi nazwami, po zatwierdzeniu różnic. Osobne menu Drive pozwala porównać lokalny folder synchronizacyjny z wybranym folderem zdalnym i zatwierdzić każdą zmianę. Nowe pliki nie są tworzone na Drive. [Pełna instrukcja i dodatkowa zgoda Google](../../docs/SCRIVENER.md).
+**Zapisz / Ctrl+S** lub **Zapisz pliki Scrivener** pokazuje różnice, a po zatwierdzeniu zapisuje istniejące pliki w wybranym eksporcie. Zachowuje nazwy, katalogi i rzeczywisty format: TXT pozostaje TXT, RTF pozostaje RTF. RTF zapisuje tekst i akapity bez odtwarzania stylów czcionek. Nowe elementy Atramentu nie tworzą plików w źródle. Brak internetu przy źródle Drive pozostawia lokalną pracę i zgłasza brak synchronizacji.
+
+[Pełna instrukcja, kopie i dodatkowa zgoda Google](../../docs/SCRIVENER.md).
 
 ## Google Drive
 

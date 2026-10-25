@@ -1,10 +1,12 @@
 # Atrament — Linux amd64
 
+Wersja **1.3.1** dodaje licznik dzienny w górnym menu: **wynik netto/cel (suma słów w scenach)**. Kliknij licznik, aby ustawić cel; puste pole oznacza `N`. Dane są zapisywane z projektem w `projekt.json`.
+
 Wersja dla Ubuntu 22.04/24.04+ i Debian 12+ z pulpitem graficznym, architektura x86_64/amd64. Gotowy pakiet `.deb` zawiera własny Electron/Chromium i Node.js. Nie wymaga Pythona, zewnętrznej przeglądarki ani serwera. Biblioteki systemowe pobiera menedżer `apt` podczas pierwszej instalacji.
 
 ## Instalacja
 
-Umieść `atrament_1.2.0_amd64.deb` obok `install.sh`, otwórz terminal w tym katalogu i uruchom:
+Umieść `atrament_1.3.1_amd64.deb` obok `install.sh`, otwórz terminal w tym katalogu i uruchom:
 
 ```sh
 sh install.sh
@@ -13,7 +15,7 @@ sh install.sh
 Lub bez skryptu:
 
 ```sh
-sudo apt install ./atrament_1.2.0_amd64.deb
+sudo apt install ./atrament_1.3.1_amd64.deb
 ```
 
 Uruchom **Atrament** z menu aplikacji albo poleceniem `atrament`. Instalacja używa administratora; samą aplikację uruchamiaj jako zwykły użytkownik. Silnik i aplikacja trafiają do `/opt/atrament`. Standardowy pomocnik piaskownicy Chromium jest własnością root i ma uprawnienia 4755 w katalogu niezapisywalnym przez użytkowników. Piaskownica pozostaje włączona. Pakiet nie obsługuje instalacji na ARM ani innych menedżerów pakietów.
@@ -28,9 +30,9 @@ Do przenoszenia projektów używaj ZIP lub Drive. Wersja przeglądarkowa ma osob
 
 Aktualizację instaluje się ponownie przez `apt install ./nowy-pakiet.deb`. Dane użytkownika pozostają. Odinstalowanie: `sudo apt remove atrament`; pliki w Dokumentach i katalogu użytkownika pozostają.
 
-## Scrivener (od 1.2.0)
+## Eksport Scrivenera (od 1.3.0)
 
-Menu **Scrivener** w lewym panelu importuje wskazany folder TXT po klasyfikacji plików i ustawieniu drzewa. **Zapisz pliki Scrivener** zachowuje oryginalne nazwy i wymaga zatwierdzenia różnic. Oddzielna synchronizacja folderu Scrivenera z Drive porównuje zawartość i daty, pokazuje plan oraz wymaga zatwierdzenia. Nie tworzy plików na Drive. [Pełna instrukcja, dodatkowa zgoda Google i kopie](../../docs/SCRIVENER.md).
+Menu **Scrivener → Importuj pliki Scrivener…** pozwala wskazać cały eksport **Draft/Notes** na urządzeniu lub Google Drive. W jednym panelu sklasyfikujesz TXT/RTF jako elementy struktury, sceny, postacie, miejsca, notatki i katalogi materiałów. **Zapisz / Ctrl+S** po zatwierdzeniu różnic aktualizuje wyłącznie istniejące źródła, zachowując nazwy i formaty. Nowe elementy Atramentu pozostają lokalnie. [Pełna instrukcja, dodatkowa zgoda Google i kopie](../../docs/SCRIVENER.md).
 
 ## Google Drive
 

@@ -9,7 +9,7 @@ Trzy osobne katalogi zawierają pliki instalacyjne, skrypty oraz instrukcje:
 | System | Pakiet | Instalacja i konfiguracja |
 |---|---|---|
 | Windows 10/11 x64 | `installers/windows/Atrament-Windows-x64.zip` | [Instrukcja Windows](installers/windows/README.md), `install.cmd` / `install.ps1` |
-| Linux x86_64, Ubuntu 22.04+ / Debian 12+ | `installers/linux/atrament_1.0.1_amd64.deb` | [Instrukcja Linux](installers/linux/README.md), `sh install.sh` |
+| Linux x86_64, Ubuntu 22.04+ / Debian 12+ | `installers/linux/atrament_1.3.1_amd64.deb` | [Instrukcja Linux](installers/linux/README.md), `sh install.sh` |
 | Android 8.0+, tablet 600 dp+ | `installers/android/Atrament-Android-tablet.apk` | [Instrukcja Android](installers/android/README.md), instalacja APK lub skrypt ADB |
 
 Wersje komputerowe zawierają Electron/Chromium oraz Node.js i nie wymagają Pythona, serwera ani zewnętrznej przeglądarki do edycji. Android używa systemowego WebView i natywnych interfejsów plików. Na wszystkich platformach sceny, notatki i załączniki zapisują się jako osobne pliki bez przeglądarkowego File System Access API. Domyślny folder jest tworzony automatycznie; własny wybierzesz przez **Folder projektu…**. Układ Androida jest przeznaczony dla tabletów.
@@ -55,6 +55,10 @@ python app.py --host 0.0.0.0 --cert cert.pem --key key.pem
 Wejdź na telefonie na adres HTTPS komputera. Dostęp przez sieć może wymagać otwarcia wybranego portu w zaporze. Google OAuth dodatkowo wymaga dozwolonego pochodzenia HTTPS zarejestrowanego w Google Cloud; do pracy na wielu urządzeniach najwygodniejsza jest własna domena HTTPS.
 
 ## Pisanie i organizacja
+
+- W górnym menu znajduje się klikalny licznik **słowa dzisiaj/cel dzienny (wszystkie słowa)**, np. `80/500 (12 340)`. Kliknięcie pozwala ustawić cel dla bieżącego projektu; puste pole usuwa cel i wyświetla `N`. Dzień trwa od północy do północy według lokalnego czasu urządzenia, także przy zmianie czasu. Wynik dzienny jest liczony netto: dopisanie 100 słów i skasowanie 20 daje 80. Usuwanie starszego tekstu może dać wynik ujemny; cofanie i ponawianie edycji odpowiednio aktualizuje wynik. Liczone są wyłącznie teksty plików przypisanych do scen, każdy plik jeden raz. Notatki, opisy postaci i miejsc oraz tytuły elementów drzewa są pomijane. Import, otwarcie projektu i synchronizacja nie dopisują słów do wyniku dnia. Usunięcie całego pliku sceny odejmuje jego słowa; usunięcie samego elementu drzewa zachowuje plik i nie jest edycją tekstu. Cel i historia dziennych wyników są zapisane w `projekt.json`, osobno dla każdego projektu, oraz przenoszone w ZIP i synchronizacji Drive. Starsze projekty zaczynają od zera i bez ustawionego celu.
+
+- W górnym menu znajduje się klikalny licznik **słowa dzisiaj/cel dzienny (wszystkie słowa)**, np. `80/500 (12 340)`. Kliknięcie pozwala ustawić cel dla bieżącego projektu; puste pole usuwa cel i wyświetla `N`. Dzień trwa od północy do północy według lokalnego czasu urządzenia, także przy zmianie czasu. Wynik dzienny jest liczony netto: dopisanie 100 słów i skasowanie 20 daje 80. Usuwanie starszego tekstu może dać wynik ujemny; cofanie i ponawianie edycji odpowiednio aktualizuje wynik. Liczone są wyłącznie teksty plików przypisanych do scen, każdy plik jeden raz. Notatki, opisy postaci i miejsc oraz tytuły elementów drzewa są pomijane. Import, otwarcie projektu i synchronizacja nie dopisują słów do wyniku dnia. Usunięcie całego pliku sceny odejmuje jego słowa; usunięcie samego elementu drzewa zachowuje plik i nie jest edycją tekstu. Cel i historia dziennych wyników są zapisane w `projekt.json`, osobno dla każdego projektu, oraz przenoszone w ZIP i synchronizacji Drive. Starsze projekty zaczynają od zera i bez ustawionego celu.
 
 - Przycisk **Kontrast** obok **Zapisz** w prawym górnym rogu włącza czarny tekst interfejsu i podnosi drobne napisy do co najmniej **12 px**. Większe nagłówki zachowują rozmiar. Ponowne kliknięcie przywraca standardowy wygląd; wybór jest zapamiętany na urządzeniu. Rozmiar i powiększenie tekstu powieści pozostają ustawiane niezależnie.
 
@@ -115,15 +119,13 @@ whiteboard/
 
 Bez wyboru folderu dane są przechowywane w przeglądarce. W przeglądarkach bez obsługi wyboru folderu użyj **Eksportuj ZIP**, aby zapisać komplet materiałów razem na dysku. Sam katalog nie jest automatycznie wczytywany po zewnętrznej edycji plików; do przenoszenia projektu między urządzeniami służą ZIP lub Google Drive.
 
-## Import projektów i pliki synchronizacyjne Scrivenera
+## Import eksportu Scrivenera: Draft i Notes
 
-Opcja **Scrivener → Importuj z projektu Scrivener** odczytuje katalog `.scriv` z plikiem `.scrivx` i `Files/Data`. Tworzy nowy projekt Atramentu ze strukturą części, rozdziałów i scen oraz kartami bohaterów i miejsc. Przed importem możesz sprawdzić strukturę i zmienić typy folderów. Zachowujemy tekst RTF bez formatowania, a także opisy `synopsis.txt` i notatki. Pliki źródłowe pozostają bez zmian; dotychczasowy projekt trafia do historii.
+W **Scrivener → Importuj pliki Scrivener…** wybierz cały katalog eksportu na dysku lokalnym albo Google Drive. Aplikacja pobierze pliki TXT/RTF z podkatalogów **Draft** i **Notes**. W jednym oknie przypisz każdemu plikowi rolę: część, rozdział, katalog, scena, postać, miejsce lub notatka. Dostępne są też katalogi grupujące postacie i miejsca. Pusty plik może mieć dowolną z tych ról; użytkownik decyduje.
 
-Po imporcie całego projektu możesz zapisywać i synchronizować pliki TXT Scrivenera. Przy pierwszym użyciu **Zapisz pliki Scrivener** lub synchronizacji Scrivenera z Drive wskaż lokalny folder TXT i potwierdź mapowanie scen, części i rozdziałów na istniejące pliki. Propozycje można poprawić, a elementy bez pliku pominąć. Powiązania są zapamiętywane; później można je zmienić w menu **Scrivener → Zmień mapowanie plików TXT Scrivenera…**. Samo zatwierdzenie mapowania nie zapisuje tekstów — zapis nadal wymaga podglądu różnic i zatwierdzenia.
+**Zapisz / Ctrl+S** pokazuje różnice i po zatwierdzeniu aktualizuje istniejące źródła w tym samym eksporcie. Nazwy, katalogi oraz rzeczywisty format TXT/RTF pozostają zachowane. Nowe elementy Atramentu nie tworzą plików w eksporcie. Nietknięte RTF pozostają bez zmian; edycja opisów zapisuje tekst i akapity RTF bez odtwarzania stylów czcionek. Praca lokalna jest zachowana również przy braku internetu.
 
-W lewym panelu wybierz **Scrivener**, aby zaimportować folder TXT. Jeden panel pozwala określić typ każdego pliku, tytuł i rodzica; projekt powstaje jako osobna kopia. **Zapisz pliki Scrivener** zapisuje zatwierdzone zmiany do istniejących plików pod ich oryginalnymi nazwami. Osobne menu synchronizacji Scrivenera z Drive pokazuje różnice, proponuje kierunek według dat i wymaga zatwierdzenia. Nie tworzy nowych plików na Drive.
-
-Zobacz [pełną instrukcję Scrivenera](docs/SCRIVENER.md), w tym konfigurację osobnej zgody Google, kodowania, kopie i wybór folderu na kolejnym urządzeniu.
+[Pełna instrukcja, formaty, kopie i dostęp do Google Drive](docs/SCRIVENER.md).
 
 ## Pliki tłumaczeń
 

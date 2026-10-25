@@ -31,11 +31,12 @@ def ar_members(file):
 def main():
     files={
         'windows':ROOT/'installers/windows/Atrament-Windows-x64.zip',
-        'linux':ROOT/'installers/linux/atrament_1.2.0_amd64.deb',
+        'linux':ROOT/'installers/linux/atrament_1.3.1_amd64.deb',
         'android':ROOT/'installers/android/Atrament-Android-tablet.apk',
     }
     results=[]
     with zipfile.ZipFile(files['windows']) as archive:
+        assert not any(name.endswith(('/scrivener-project.js','/scrivener-project.cjs')) for name in archive.namelist()),'Removed importer remains in Windows package'
         assert archive.read('Atrament/Atrament.exe')[:2]==b'MZ'
         assert json.loads(archive.read('Atrament/resources/app/package.json'))['main']=='main.cjs'
         assert 'nativeRequest' in archive.read('Atrament/resources/app/web/static/native.js').decode()
@@ -43,13 +44,14 @@ def main():
         current_sources(archive.read,'Atrament/resources/app/web/')
         for source in (ROOT/'native/desktop').glob('*.cjs'):
             assert archive.read('Atrament/resources/app/'+source.name)==source.read_bytes()
-        assert json.loads(archive.read('Atrament/resources/app/package.json'))['version']=='1.2.0'
-    results.append('Windows PE executable, current native host, encrypted OAuth session and current web assets (1.2.0)')
+        assert json.loads(archive.read('Atrament/resources/app/package.json'))['version']=='1.3.1'
+    results.append('Windows PE executable, current native host, encrypted OAuth session and current web assets (1.3.1)')
     members=dict(ar_members(files['linux']));assert members['debian-binary']==b'2.0\n'
     with tarfile.open(fileobj=io.BytesIO(members['control.tar.gz']),mode='r:gz') as archive:
         control=archive.extractfile('./control').read().decode();assert 'Architecture: amd64' in control and 'Depends:' in control
     with tarfile.open(fileobj=io.BytesIO(members['data.tar.gz']),mode='r:gz') as archive:
         entries={entry.name:entry for entry in archive.getmembers()}
+        assert not any(name.endswith(('/scrivener-project.js','/scrivener-project.cjs')) for name in entries),'Removed importer remains in Linux package'
         assert archive.extractfile('opt/atrament/atrament').read(4)==b'\x7fELF'
         assert entries['opt/atrament/atrament'].mode==0o755
         assert entries['opt/atrament/chrome-sandbox'].mode==0o4755 and entries['opt/atrament/chrome-sandbox'].uid==0
@@ -63,6 +65,7 @@ def main():
             assert archive.extractfile('opt/atrament/resources/app/'+source.name).read()==source.read_bytes()
     results.append('Linux ar/deb, ELF binary, dependencies, native assets, root-owned sandbox and safe permissions')
     with zipfile.ZipFile(files['android']) as archive:
+        assert not any(name.endswith('/scrivener-project.js') for name in archive.namelist()),'Removed importer remains in Android package'
         assert archive.read('classes.dex')[:4]==b'dex\n'
         assert len(archive.read('AndroidManifest.xml'))>100
         assert 'assets/web/static/native.js' in archive.namelist()

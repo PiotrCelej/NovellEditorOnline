@@ -1,4 +1,7 @@
-import {uid,newProject,uniqueFilename,validateProject,escapeHTML as esc,base64ToBytes,bytesToBase64,clone} from './model.js';
+import {validScrivenerPath,SCRIVENER_ROLES,STRUCTURE_ROLES} from './scrivener-paths.js';
+import {readRTF,writeRTF} from './scrivener-format.js';
+import {markdownToHTML} from './editor.js';
+import {uid,newProject,uniqueFilename,uniqueWhiteboardName,validateProject,escapeHTML as esc,base64ToBytes,bytesToBase64,clone} from './model.js';
 import {getState,putState} from './storage.js';
 import {isNative,nativeRequest} from './native.js';
 import {t} from './i18n.js';
@@ -24,13 +27,16 @@ export async function decodeFiles(files){
   let size=0;const names=new Set(),result=[];
   if(files.length>2000)throw new Error(t('scrivener.limits'));
   for(const file of files){
-    if(!/\.txt$/i.test(file.name)||/[\\/\x00-\x1f]/.test(file.name)||names.has(file.name))throw new Error(t('scrivener.invalid'));
-    names.add(file.name);const bytes=base64ToBytes(file.base64);size+=bytes.length;if(bytes.length>10*1024*1024||size>100*1024*1024)throw new Error(t('scrivener.limits'));
-    result.push({...file,...decodeText(bytes),hash:await textHash(bytes),bytes});
+    if(!validScrivenerPath(file.name)||names.has(file.name.toLocaleLowerCase('pl')))throw new Error(t('scrivener.invalid'));
+    if(typeof file.base64!=='string'||file.base64.length>Math.ceil(10*1024*1024/3)*4)throw new Error(t('scrivener.limits'));
+    names.add(file.name.toLocaleLowerCase('pl'));const bytes=base64ToBytes(file.base64);size+=bytes.length;if(bytes.length>10*1024*1024||size>100*1024*1024)throw new Error(t('scrivener.limits'));
+    const rtf=/\.rtf$/i.test(file.name)||new TextDecoder('ascii').decode(bytes.subarray(0,6)).startsWith('{\\rtf');
+    const decoded=rtf?(bytes.length?readRTF(bytes):{text:'',ignoredObjects:false}):decodeText(bytes);
+    result.push({...file,...decoded,format:rtf?'rtf':'txt',hash:await textHash(bytes),bytes});
   }
   return result.sort((a,b)=>a.name.localeCompare(b.name,'pl',{numeric:true}));
 }
-export const sourceTitle=name=>name.replace(/\.txt$/i,'').replace(/^\d+[ ._-]+/,'').replace(/\s*\[\d+\]$/,'').trim().slice(0,150)||name.slice(0,150);
+export const sourceTitle=name=>name.split('/').at(-1).replace(/\.(txt|rtf)$/i,'').replace(/^\d+[ ._-]+/,'').replace(/\s*\[\d+\]$/,'').trim().slice(0,150)||name.slice(0,150);
 export const mappingNodes=project=>project.nodes.filter(node=>['part','chapter','scene','folder'].includes(node.type));
 export function suggestScrivenerMapping(project,files){
   const nodes=mappingNodes(project),chosen=new Map(),used=new Set(),available=new Set(files.map(file=>file.name));
@@ -64,24 +70,79 @@ export function createScrivenerMapping(project,files,choices){
     entries.push({name:choice.name,nodeId:node.id,fileId:node.fileId||null,role:node.type});
   }
   if(!entries.length)throw new Error(t('scrivener.mappingEmpty'));
-  return {version:1,entries};
+  const extended=project.scrivener?.version===2||files.some(file=>file.name.includes('/')||file.format==='rtf');
+  if(extended){
+    for(const entry of project.scrivener?.entries||[])if(!STRUCTURE_ROLES.includes(entry.role)&&entry.role!=='scene'){
+      if(seenNames.has(entry.name))throw new Error(t('scrivener.mappingDuplicate'));seenNames.add(entry.name);entries.push({...entry});
+    }
+    for(const entry of entries)entry.format=files.find(file=>file.name===entry.name)?.format||entry.format||'txt';
+  }
+  return {version:extended?2:1,entries};
+}
+export const markdownLiteral=text=>text.replace(/\\/g,'\\\\').replace(/([*_])/g,'\\$1').replace(/^(#{1,6}) /gm,'\\$1 ');
+function rtfSceneText(markdown){
+  const root=document.createElement('div');root.innerHTML=markdownToHTML(markdown);
+  const text=node=>node.nodeType===Node.TEXT_NODE?node.textContent:node.nodeName==='BR'?'\n':[...node.childNodes].map(text).join('');
+  return [...root.childNodes].map(text).join('\n\n');
+}
+export function sourceText(project,entry){
+  if(entry.role==='character'||entry.role==='place')return project[entry.role==='character'?'characters':'places'].find(item=>item.id===entry.nodeId)?.description??null;
+  if(entry.role==='note')return project.whiteboard.find(item=>item.id===entry.nodeId&&item.kind==='note')?.text??null;
+  if(['characterFolder','placeFolder'].includes(entry.role))return project.researchFolders?.find(item=>item.id===entry.nodeId)?.description??null;
+  const file=project.files[entry.fileId];
+  return file?normalText(entry.format==='rtf'?rtfSceneText(file.text):file.text):entry.fileId?null:project.nodes.some(node=>node.id===entry.nodeId)?'':null;
+}
+export function updateSourceText(project,entry,text){
+  if(entry.role==='character'||entry.role==='place'){const card=project[entry.role==='character'?'characters':'places'].find(item=>item.id===entry.nodeId);if(card)card.description=text;return;}
+  if(entry.role==='note'){const note=project.whiteboard.find(item=>item.id===entry.nodeId);if(note)note.text=text;return;}
+  if(['characterFolder','placeFolder'].includes(entry.role)){const group=project.researchFolders?.find(item=>item.id===entry.nodeId);if(group)group.description=text;return;}
+  let file=project.files[entry.fileId];
+  if(!file&&!entry.fileId&&text){const node=project.nodes.find(item=>item.id===entry.nodeId);if(node){const id=uid();file={id,title:node.title,name:uniqueFilename(project,node.title),text:''};project.files[id]=file;entry.fileId=id;node.fileId=id;project.activeFile??=id;}}
+  if(file)file.text=entry.format==='rtf'?markdownLiteral(text):text;
+}
+export function encodeSource(text,source){
+  if(source.format!=='rtf')return encodeText(text,source);
+  if(source.ignoredObjects)throw new Error(t('scrivener.rtfObjects'));
+  return writeRTF(normalText(text));
+}
+export function allowedParent(role,parentRole){
+  if(STRUCTURE_ROLES.includes(role)||role==='scene')return STRUCTURE_ROLES.includes(parentRole);
+  if(role==='character'||role==='characterFolder')return parentRole==='characterFolder';
+  if(role==='place'||role==='placeFolder')return parentRole==='placeFolder';
+  return false;
 }
 export function importScrivener(files,rows,title){
-  const project=newProject(title);project.files={};project.nodes=project.nodes.filter(node=>node.type==='root');
-  const root=project.nodes[0].id,ids=rows.map(()=>uid()),included=[];
+  if(typeof title!=='string'||!title.trim()||title.trim().length>200)throw new Error(t('title.required'));
+  if(rows.length!==files.length)throw new Error(t('scrivener.classifyAll'));
+  const project=newProject(title.trim());project.files={};project.nodes=project.nodes.filter(node=>node.type==='root');project.researchFolders=[];
+  const root=project.nodes[0].id,ids=rows.map(()=>uid()),included=[],extended=files.some(file=>file.name.includes('/')||file.format==='rtf')||rows.some(row=>!['part','chapter','scene','ignore'].includes(row.role));
   for(let index=0;index<files.length;index++){
-    const row=rows[index],source=files[index];if(!row||!['part','chapter','scene','ignore'].includes(row.role))throw new Error(t('scrivener.classifyAll'));
+    const row=rows[index],source=files[index];if(!row||!SCRIVENER_ROLES.includes(row.role))throw new Error(t('scrivener.classifyAll'));
     if(row.role==='ignore')continue;
-    const parent=row.parent===''?root:ids[Number(row.parent)];
-    if(!parent||row.parent!==''&&(!Number.isInteger(Number(row.parent))||Number(row.parent)>=index||!['part','chapter'].includes(rows[Number(row.parent)]?.role)))throw new Error(t('scrivener.parentInvalid'));
     const title=row.title.trim();if(!title||title.length>150)throw new Error(t('title.required'));
-    let fileId=null;
-    if(row.role==='scene'||source.text.length){fileId=uid();project.files[fileId]={id:fileId,name:uniqueFilename(project,title),title,text:source.text};}
-    project.nodes.push({id:ids[index],parent,type:row.role,title,...(fileId?{fileId}:{})});
-    included.push({name:source.name,nodeId:ids[index],fileId,role:row.role});
+    let parent=root;
+    if(row.parent!==''){
+      const parentIndex=Number(row.parent);
+      if(!Number.isInteger(parentIndex)||parentIndex<0||parentIndex>=rows.length||parentIndex===index||!allowedParent(row.role,rows[parentIndex]?.role))throw new Error(t('scrivener.parentInvalid'));
+      parent=ids[parentIndex];
+      const seen=new Set([index]);let next=parentIndex;
+      while(rows[next]?.parent!==''){if(seen.has(next))throw new Error(t('scrivener.parentInvalid'));seen.add(next);next=Number(rows[next].parent);if(!Number.isInteger(next)||next<0||next>=rows.length)throw new Error(t('scrivener.parentInvalid'));}
+    }
+    let fileId=null;const id=ids[index];
+    if(row.role==='character'||row.role==='place'){
+      const card={id,name:title,aliases:[],description:source.text,...(parent!==root?{folderId:parent}:{})};
+      if(row.role==='character'){card.group='secondary';project.characters.push(card);}else project.places.push(card);
+    }else if(row.role==='note')project.whiteboard.push({id,kind:'note',title,name:uniqueWhiteboardName(project.whiteboard,title+'.txt'),text:source.text});
+    else if(row.role==='characterFolder'||row.role==='placeFolder')project.researchFolders.push({id,title,kind:row.role==='characterFolder'?'characters':'places',parent:parent===root?null:parent,description:source.text});
+    else{
+      if(row.role==='scene'||source.text.length){fileId=uid();project.files[fileId]={id:fileId,name:uniqueFilename(project,title),title,text:source.format==='rtf'?markdownLiteral(source.text):source.text};}
+      project.nodes.push({id,parent,type:row.role,title,...(fileId?{fileId}:{})});
+    }
+    included.push({name:source.name,nodeId:id,fileId,role:row.role,...(extended?{format:source.format||'txt'}:{})});
   }
   if(!included.length)throw new Error(t('scrivener.classifyAll'));
-  project.activeFile=Object.keys(project.files)[0]||null;project.scrivener={version:1,entries:included};return validateProject(project);
+  project.activeFile=project.nodes.find(node=>node.type==='scene'&&node.fileId)?.fileId||Object.keys(project.files)[0]||null;
+  project.scrivener={version:extended?2:1,entries:included};return validateProject(project);
 }
 export class ScrivenerFolder{
   constructor(){this.handles=new Map();}
@@ -91,16 +152,26 @@ export class ScrivenerFolder{
     const handle=await window.showDirectoryPicker({id:'atrament-scrivener',mode:'readwrite'});await putState('scrivener-folder:'+id,handle);this.handles.set(id,handle);return this.read(id);
   }
   async handle(id){if(!this.handles.has(id))this.handles.set(id,await getState('scrivener-folder:'+id));const handle=this.handles.get(id);if(!handle||await handle.queryPermission({mode:'readwrite'})!=='granted')throw new Error(t('scrivener.chooseAgain'));return handle;}
+  async fileHandle(root,name){
+    if(!validScrivenerPath(name))throw new Error(t('scrivener.invalid'));
+    const parts=name.split('/');return parts.length===2?(await root.getDirectoryHandle(parts[0])).getFileHandle(parts[1]):root.getFileHandle(name);
+  }
   async read(id){
     if(isNative){const result=await nativeRequest('scrivenerRead',{bindingId:id});return {...result,files:await decodeFiles(result.files)};}
-    const handle=await this.handle(id),files=[];
-    for await(const [name,entry] of handle.entries()){if(entry.kind!=='file'||! /\.txt$/i.test(name))continue;const file=await entry.getFile();if(file.size>10*1024*1024||files.length>=2000)throw new Error(t('scrivener.limits'));files.push({name,modifiedTime:file.lastModified,base64:bytesToBase64(new Uint8Array(await file.arrayBuffer()))});}
+    const handle=await this.handle(id),files=[];let total=0;const directories=[];
+    for await(const [name,entry] of handle.entries())if(entry.kind==='directory'&&['Draft','Notes'].includes(name))directories.push([name+'/',entry]);
+    if(!directories.length)directories.push(['',handle]);
+    for(const [prefix,directory] of directories)for await(const [name,entry] of directory.entries()){
+      const path=prefix+name;if(entry.kind!=='file'||!validScrivenerPath(path))continue;
+      const file=await entry.getFile();total+=file.size;if(file.size>10*1024*1024||files.length>=2000||total>100*1024*1024)throw new Error(t('scrivener.limits'));
+      files.push({name:path,modifiedTime:file.lastModified,base64:bytesToBase64(new Uint8Array(await file.arrayBuffer()))});
+    }
     return {bindingId:id,label:handle.name,files:await decodeFiles(files)};
   }
   async write(id,operations){
     if(isNative){const result=await nativeRequest('scrivenerWrite',{bindingId:id,operations});if(result.error)throw new Error(t('scrivener.partial',{count:result.written.length,message:result.error}));return result;}
     const handle=await this.handle(id),prepared=[];
-    for(const operation of operations){const fileHandle=await handle.getFileHandle(operation.name),file=await fileHandle.getFile(),bytes=new Uint8Array(await file.arrayBuffer());if(await textHash(bytes)!==operation.expectedHash)throw new Error(t('scrivener.stale'));prepared.push({operation,fileHandle,base64:bytesToBase64(bytes)});}
+    for(const operation of operations){if(!validScrivenerPath(operation.name))throw new Error(t('scrivener.invalid'));const fileHandle=await this.fileHandle(handle,operation.name),file=await fileHandle.getFile(),bytes=new Uint8Array(await file.arrayBuffer());if(await textHash(bytes)!==operation.expectedHash)throw new Error(t('scrivener.stale'));const [before]=await decodeFiles([{name:operation.name,base64:bytesToBase64(bytes)}]),[after]=await decodeFiles([{name:operation.name,base64:operation.base64}]);if(before.format!==after.format)throw new Error(t('scrivener.invalid'));prepared.push({operation,fileHandle,base64:bytesToBase64(bytes)});}
     const key='scrivener-backup:'+id,backups=await getState(key)||[];await putState(key,[{date:new Date().toISOString(),files:prepared.map(({operation,base64})=>({name:operation.name,base64}))},...backups].slice(0,3));
     for(const {operation,fileHandle} of prepared){const current=await fileHandle.getFile();if(await textHash(await current.arrayBuffer())!==operation.expectedHash)throw new Error(t('scrivener.stale'));const stream=await fileHandle.createWritable();try{await stream.write(base64ToBytes(operation.base64));await stream.close();}catch(error){try{await stream.abort();}catch{}throw error;}}
     return {written:operations.map(operation=>operation.name)};
@@ -122,8 +193,8 @@ export function diffHTML(before,after){return `<pre class="scrivener-diff">${lin
 export function compareFiles(project,localFiles,remoteFiles){
   const local=new Map(localFiles.map(file=>[file.name,file])),remote=new Map();for(const file of remoteFiles){const list=remote.get(file.name)||[];list.push(file);remote.set(file.name,list);}
   return (project.scrivener?.entries||[]).map(entry=>{
-    const a=local.get(entry.name),matches=remote.get(entry.name)||[],b=matches[0],working=entry.fileId?project.files[entry.fileId]:null;
-    const blocked=!a?'missingLocal':matches.length>1?'duplicate':!b?'missingRemote':entry.fileId&&!working?'deleted':working&&normalText(working.text)!==a.text?'saveFirst':null;
+    const a=local.get(entry.name),matches=remote.get(entry.name)||[],b=matches[0],working=sourceText(project,entry);
+    const blocked=!a?'missingLocal':matches.length>1?'duplicate':!b?'missingRemote':working===null?'deleted':working!==a.text?'saveFirst':null;
     if(blocked)return {entry,local:a,remote:b,blocked};
     if(a.text===b.text)return {entry,local:a,remote:b,equal:true};
     const left=a.modifiedTime,right=b.modifiedTime,direction=Number.isFinite(left)&&Number.isFinite(right)&&left!==right?(left>right?'upload':'download'):'';

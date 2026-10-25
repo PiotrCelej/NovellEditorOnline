@@ -35,11 +35,21 @@ def main():
     OUTPUT.mkdir(parents=True, exist_ok=True)
     assets = ROOT / 'native/android/app/src/main/assets/web'
     for name in ['templates', 'static']:
+        target=(assets/name).resolve()
+        if not target.is_relative_to((ROOT/'native/android/app/src/main/assets').resolve()):
+            raise ValueError('Unsafe generated Android assets directory')
+        for previous in target.rglob('*'):
+            if previous.is_file() and not (ROOT/name/previous.relative_to(target)).is_file():
+                if not previous.resolve().is_relative_to(target):raise ValueError('Unsafe generated asset path')
+                previous.unlink()
         shutil.copytree(ROOT / name, assets / name, dirs_exist_ok=True)
     environment = os.environ.copy()
     environment['JAVA_HOME'] = str(TOOLS / 'jdk')
     environment['ANDROID_HOME'] = str(TOOLS / 'android-sdk')
     environment['ANDROID_SDK_ROOT'] = environment['ANDROID_HOME']
+    android_user_home = TOOLS / 'android-user'
+    android_user_home.mkdir(exist_ok=True)
+    environment['ANDROID_USER_HOME'] = str(android_user_home)
     environment['GRADLE_USER_HOME'] = str(TOOLS / 'gradle-cache')
     environment['PATH'] = str(TOOLS / 'jdk/bin') + os.pathsep + environment['PATH']
     log = WORK / 'android-build.log'

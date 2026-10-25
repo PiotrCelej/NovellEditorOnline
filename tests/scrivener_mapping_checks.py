@@ -1,17 +1,14 @@
-"""Confirm TXT identities after .scriv import, then use existing local/Drive sync."""
+"""Map an existing Atrament tree to TXT files, then use local/Drive sync."""
 import base64
 import json
 from pathlib import Path
 
 from scrivener_checks import HOST, ScrivenerCloud
-from scrivener_project_checks import fixture
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def run_scrivener_mapping_checks(browser, url):
-    selection, _ = fixture()
-
     def source(name, text, encoding='utf-8-sig'):
         return {'name': name, 'base64': base64.b64encode(text.encode(encoding)).decode(), 'modifiedTime': 1792497600000}
 
@@ -23,7 +20,6 @@ def run_scrivener_mapping_checks(browser, url):
     cloud = ScrivenerCloud(files)
     context = browser.new_context(viewport={'width': 1350, 'height': 1000})
     context.add_init_script('(' + HOST + ')(' + json.dumps(files) + ')')
-    context.add_init_script('window.projectSelection=' + json.dumps(selection) + ';')
     context.route('https://www.googleapis.com/**', cloud.route)
     page = context.new_page()
     errors = []
@@ -31,10 +27,32 @@ def run_scrivener_mapping_checks(browser, url):
     try:
         page.goto(url)
         page.wait_for_selector('#app[aria-busy="false"]')
-        page.evaluate('''()=>{const request=atramentHost.request;atramentHost.request=(method,p)=>method==='scrivenerProjectChoose'?Promise.resolve(projectSelection):request(method,p);}''')
-        page.locator('[data-action="scrivener-menu"]').click()
-        page.locator('[data-action="scrivener-project-import"]').click()
-        page.wait_for_selector('[name="scrivenerProjectTitle"]')
+        # An ordinary project without TXT links remains eligible for explicit mapping.
+        page.evaluate("""async()=>{
+            const m=await import('/static/model.js');
+            const a=await import('/static/archive.js');
+            const p=m.newProject('Projekt do mapowania'),root=p.nodes[0].id;
+            p.nodes=p.nodes.slice(0,1);p.files={};
+            const add=(type,title,parent,text)=>{
+                const node={id:m.uid(),type,title,parent};
+                if(text!==undefined){const id=m.uid();node.fileId=id;p.files[id]={id,name:m.uniqueFilename(p,title),title,text};}
+                p.nodes.push(node);return node.id;
+            };
+            const part=add('part','Część I',root,'Tekst części');
+            const chapter=add('chapter','Rozdział 1',part);
+            add('scene','Powrót',chapter,'Zażółć gęślą jaźń 🪶\\nPierwsza scena.');
+            add('scene','Pusta scena',chapter,'');
+            const chapter2=add('chapter','Rozdział 2',part);
+            add('scene','Powrót',chapter2,'Druga scena.');
+            p.activeFile=p.nodes.find(n=>n.type==='scene').fileId;
+            p.characters=[{id:m.uid(),name:'Zuri',aliases:[],group:'secondary',description:'Opis bohaterki'}];
+            p.places=[{id:m.uid(),name:'Dolina',aliases:[],description:'Opis miejsca'}];
+            const transfer=new DataTransfer();
+            transfer.items.add(new File([a.createZip(m.projectEntries(m.validateProject(p)))],'projekt.zip'));
+            const input=document.querySelector('#import-project');
+            input.files=transfer.files;input.dispatchEvent(new Event('change'));
+        }""")
+        page.wait_for_selector('#dialog button[type="submit"]')
         page.locator('#dialog button[type="submit"]').click()
         page.wait_for_function("()=>!document.querySelector('#dialog').open")
         original = page.evaluate('testState.project')
@@ -42,11 +60,12 @@ def run_scrivener_mapping_checks(browser, url):
 
         # Picker cancellation and mapping cancellation cannot establish a binding or write.
         page.evaluate('canceled=true')
-        page.locator('.scrivener-controls [data-action="scrivener-save"]').click()
+        page.locator('[data-action="scrivener-menu"]').click()
+        page.locator('#dialog [data-action="scrivener-save"]').click()
         page.wait_for_timeout(100)
         assert 'scrivener' not in page.evaluate('testState.project')
         page.evaluate('canceled=false')
-        page.locator('.scrivener-controls [data-action="scrivener-save"]').click()
+        page.locator('#dialog [data-action="scrivener-save"]').click()
         page.wait_for_selector('[data-mapping-index]')
         assert page.locator('[data-mapping-index]').count() == 6
         assert page.evaluate('sourceWrites') == []
@@ -88,7 +107,8 @@ def run_scrivener_mapping_checks(browser, url):
         page.locator('#dialog-close').click()
 
         # Subsequent saves open the familiar diff preview, without another mapping prompt.
-        page.locator('.scrivener-controls [data-action="scrivener-save"]').click()
+        page.locator('[data-action="scrivener-menu"]').click()
+        page.locator('#dialog [data-action="scrivener-save"]').click()
         page.wait_for_selector('input[name="file"]')
         assert page.locator('[data-mapping-index]').count() == 0
         page.locator('input[name="file"][value="2"]').check()
@@ -151,7 +171,7 @@ def run_scrivener_mapping_checks(browser, url):
             return count;
         }''')
         assert not errors, errors
-        print(f'PASS .scriv to TXT: first-save/Drive mapping, cancellation, duplicate/missing/stale rejection, confirmed write, restart, bidirectional Drive sync, remapping, skip and {checks} model checks', flush=True)
+        print(f'PASS existing project to TXT: first-save/Drive mapping, cancellation, duplicate/missing/stale rejection, confirmed write, restart, bidirectional Drive sync, remapping, skip and {checks} model checks', flush=True)
     finally:
         context.close()
 

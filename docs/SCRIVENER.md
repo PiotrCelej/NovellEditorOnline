@@ -1,86 +1,82 @@
-# Projekty i pliki synchronizacyjne Scrivenera — Atrament
+# Eksport Scrivenera: Draft i Notes — Atrament
 
-Opcje **Scrivener** i **Zapisz pliki Scrivener** są w lewym panelu. Menu obsługuje dwa rodzaje importu: cały projekt `.scriv` oraz płaski folder synchronizacyjny `.txt`. Przykłady TXT znajdują się w `installers/Scrivener_files`.
+Atrament 1.3.0 tworzy projekt z katalogu eksportu Scrivenera na urządzeniu albo na Google Drive. Wskaż katalog nadrzędny zawierający:
 
-## Import całego projektu Scrivenera
+```text
+Mój eksport/
+  Draft/
+    1 Pierwsza scena [1].txt
+    2 Rozdział [2].txt
+  Notes/
+    1 Postacie [3].rtf
+    2 Helena [4].rtf
+    3 Miejsca [5].rtf
+    4 Stare Miasto [6].rtf
+    5 Plan [7].rtf
+```
 
-1. Wybierz **Scrivener → Importuj z projektu Scrivener** i wskaż katalog `.scriv`, zawierający jeden plik `.scrivx` oraz `Files/Data` (format projektu Scrivener 3). Na Androidzie katalog musi być dostępny w systemowym wyborze folderu; skopiuj cały projekt na urządzenie.
-2. Sprawdź tytuł, strukturę i liczbę scen, bohaterów oraz miejsc. Zachowujemy kolejność i wszystkie poziomy zagnieżdżenia. Foldery zawierające inne foldery otrzymują propozycję **Akt / część**, pozostałe — **Rozdział**. W podglądzie możesz zmienić je na część, rozdział lub zwykły folder. Dokumenty tekstowe trafiają do scen, również gdy są puste. Tekst zapisany bezpośrednio w folderze także jest zachowywany.
-3. Wybierz **Utwórz nowy projekt**. Dotychczasowy projekt zostaje zapisany i zachowany w historii. Import otrzymuje nowe identyfikatory oraz własne pliki Atramentu.
+Oba podkatalogi mogą zawierać TXT oraz RTF. Eksporty, w których Notes zawiera TXT, są również obsługiwane. Zachowana jest zgodność ze starszym importem płaskiego folderu TXT. Inne katalogi, np. Trashed Files, są pomijane. Aplikacja nie odczytuje wewnętrznych projektów `.scriv` ani `.scrivx`.
 
-Strukturę odczytujemy z `Binder` w `.scrivx`, a teksty z `Files/Data/<UUID>/content.rtf`. Import zachowuje tekst, polskie znaki, akapity i podziały wierszy; nie odtwarza formatowania RTF. Literalne znaki Markdown są zabezpieczane, żeby nie zmieniły znaczenia tekstu w edytorze. Osadzone obrazy, obiekty, przypisy i komentarze RTF są pomijane z uwagą w podglądzie. Brak treści dokumentu tworzy pusty wpis z uwagą, natomiast uszkodzony RTF przerywa import przed utworzeniem projektu.
+## Wybór źródła
 
-Bohaterów odczytujemy z głównych folderów `Characters`, `Bohaterowie` lub `Postacie`, a miejsca z `Places`, `Locations`, `Miejsca` lub `Lokacje`, wraz z podfolderami. Opisy łączą treść karty, `synopsis.txt` i ewentualny `notes.rtf`; puste pola standardowych angielskich szablonów są pomijane. Pusta karta miejsca nadal tworzy wpis z nazwą. Warianty nazwy rozdzielone ukośnikiem stają się aliasami; u postaci o dwuczłonowej nazwie dodajemy również imię. Bohaterowie zaczynają w grupie **Drugoplanowi** — podział można zmienić na ich kartach. Import zachowuje źródłowe informacje, także robocze i niespójne z powieścią; nie uzgadnia samodzielnie fabuły. Synopsis i notatki dokumentów manuskryptu trafiają do notatek przypisanych do pliku.
+1. Otwórz **Scrivener → Importuj pliki Scrivener…**.
+2. Wybierz **Z dysku lokalnego…** lub **Z Google Drive…**.
+3. Lokalnie wskaż katalog nadrzędny Draft/Notes. Na Windows/Linux i Androidzie służy do tego systemowe okno folderu. W wersji przeglądarkowej potrzebne jest `showDirectoryPicker`, np. Chrome/Edge przez HTTPS lub localhost.
+4. Dla Drive połącz właściwe konto przyciskiem w oknie importu. Możesz przeglądać katalogi i wybrać eksport albo wkleić jego link lub identyfikator. Pliki są pobierane do lokalnego projektu przed edycją. Import niczego nie zapisuje do źródła.
 
-Kosz, materiały badawcze, szablony i pozostałe foldery spoza manuskryptu oraz kart nie są importowane. Nie przeszukujemy `Snapshots`. Limity: 2000 odczytywanych plików, 10 MB na plik, 100 MB łącznie; zbyt głęboka lub niepoprawna struktura jest odrzucana.
+Połączenie z Drive w aplikacji wymaga konfiguracji klienta Google właściwego dla platformy, opisanej w instrukcji instalacji. Połączenie konta w asystencie nie zastępuje logowania w Atramencie.
 
-Odczyt jest jednorazowy i nie zmienia źródła. Import projektu `.scriv` nie tworzy powiązania do zapisu RTF ani synchronizacji plików wewnętrznych. Funkcje **Zapisz pliki Scrivener** i **Synchronizacja plików Scrivener z Drive** dotyczą folderu TXT opisanego poniżej. Na komputerze i Androidzie używamy natywnego wyboru katalogu; w przeglądarce wymagane jest `showDirectoryPicker`, np. Chrome/Edge przez HTTPS lub localhost, ze zgodą tylko na odczyt.
+## Jedno okno przypisania plików
 
-## Powiązanie importowanego projektu z plikami TXT
+Lista pokazuje względną ścieżkę, rzeczywisty format, liczbę znaków oraz podgląd tekstu każdego pliku. Nadaj projektowi tytuł, określ typ każdego wiersza, tytuł elementu i rodzica. Dostępne typy:
 
-Po imporcie całego `.scriv` możesz korzystać z tego samego zapisu i synchronizacji TXT co po imporcie folderu synchronizacyjnego. Działa to również dla projektów zaimportowanych wcześniejszą wersją Atramentu oraz innych projektów bez powiązań TXT.
+| Typ | Wynik w Atramencie |
+|---|---|
+| Akt / część, rozdział, katalog | Element drzewa powieści; tekst pliku jest zachowany, jeśli istnieje |
+| Scena | Edytowalny tekst, także dla pustego pliku |
+| Katalog postaci | Grupa opisów w sekcji bohaterów, z możliwością zagnieżdżania |
+| Postać | Karta bohatera; początkowo w grupie Drugoplanowi |
+| Katalog miejsc | Grupa opisów w sekcji miejsc, z możliwością zagnieżdżania |
+| Miejsce | Karta miejsca |
+| Notatka ogólna | Edytowalna notatka w Whiteboard |
+| Pomiń | Plik nie jest dołączany do projektu ani później zapisywany |
 
-1. Wybierz **Zapisz pliki Scrivener** lub **Scrivener → Synchronizacja plików Scrivener z Drive…**. Jeżeli projekt nie ma jeszcze mapowania, Atrament poprosi najpierw o lokalny folder zawierający istniejące pliki TXT. Możesz też zacząć od **Scrivener → Powiąż sceny z plikami TXT Scrivenera…**.
-2. W tabeli **Potwierdź mapowanie plików TXT Scrivenera** sprawdź, która scena, część, rozdział lub folder odpowiada któremu plikowi. Ścieżki w strukturze pozwalają rozróżnić powtarzające się tytuły. Propozycje powstają na podstawie tytułów i treści; nie przypisujemy plików tylko według kolejności. Niejednoznaczne dopasowania wymagają wyboru użytkownika.
-3. Wybierz dokładną nazwę z listy lub wpisz ją. Dla elementu bez odpowiednika, np. nowej sceny nieobecnej w eksporcie, wybierz **Pomiń**. Każdy element musi mieć decyzję, a każdy plik TXT może zostać przypisany tylko raz. Rozwijane porównanie pokazuje **−** tekst TXT i **+** tekst Atramentu.
-4. Wybierz **Potwierdź mapowanie**. Zatwierdzenie zapamiętuje tożsamości i folder, bez zapisywania tekstów do TXT. Zmienione w międzyczasie pliki wymagają ponownego porównania. Następnie pojawia się zwykły podgląd zapisu lub konfiguracja synchronizacji Drive, zależnie od wybranego wcześniej polecenia.
+Pusty plik może być sceną, kartą bohatera, miejscem, notatką albo nagłówkiem katalogu. Obecność tekstu nie narzuca typu. **Uzupełnij propozycje typów** pomaga w klasyfikacji, ale wszystkie propozycje można zmienić. Nie zgadujemy struktury na podstawie samych pustych plików.
 
-Kolejne zapisy i synchronizacje korzystają z zapamiętanego mapowania. Oryginalne nazwy pozostają stałe po zmianie tytułu lub przeniesieniu sceny w Atramencie. **Scrivener → Zmień mapowanie plików TXT Scrivenera…** pozwala ponownie wybrać folder, poprawić przypisania i uwzględnić nowe sceny, jeśli mają już pliki docelowe. **Wskaż folder Scrivenera na tym urządzeniu…** przywraca dostęp do plików o zapamiętanych nazwach na kolejnym urządzeniu.
+Rodzic może znajdować się przed danym plikiem lub dalej na liście, również w drugim podkatalogu. Dla scen wybierzesz część, rozdział lub katalog powieści. Postacie i miejsca przypisujesz do odpowiednich katalogów materiałów. Powiązania tworzące cykl są odrzucane.
 
-Mapowanie jest częścią projektu, eksportu ZIP i wersji synchronizowanych z Drive; dostęp do lokalnego folderu jest ustawieniem urządzenia. Karty bohaterów i miejsc pozostają w projekcie Atramentu, nie trafiają do plików scen. Nie tworzymy brakujących TXT, nie zmieniamy nazw i nie zapisujemy do wewnętrznych plików `.scriv`. Pozostałe zasady zapisu, kopii oraz synchronizacji Drive opisano poniżej.
+**Utwórz nowy projekt** zachowuje wcześniejszą pracę w historii. Powiązania używają identyfikatorów elementów i oryginalnych ścieżek, np. `Notes/2 Helena [4].rtf`. Zmiana tytułu lub przeniesienie elementu w Atramencie nie zmienia nazwy pliku źródłowego. Katalog materiałów otworzysz przyciskiem z jego nazwą; możesz zmienić jego tytuł i opis.
 
-## Import folderu synchronizacyjnego TXT
+## Zapis do tego samego eksportu
 
-1. Wybierz **Scrivener → Importuj pliki Scrivener…** i wskaż folder synchronizacyjny.
-2. W jednym panelu określ typ **każdego** pliku: **Akt / część**, **Rozdział**, **Scena** lub **Pomiń**. Przycisk **Uzupełnij propozycje typów** proponuje sceny dla niepustych plików i elementy struktury dla pustych. Możesz zmienić wszystkie propozycje; pusty plik również może być sceną.
-3. Ustaw tytuły i rodziców w kolumnie **Umieść w**. Rodzicem może być wcześniejszy akt lub rozdział. Domyślnie sceny trafiają do poprzedzającego rozdziału, a rozdziały do poprzedzającego aktu. Nazwy są sortowane numerycznie: `2 …` przed `10 …`.
-4. Nadaj projektowi tytuł i wybierz **Utwórz nowy projekt**. Bieżąca praca zostanie zachowana w historii. Nowy projekt otrzyma własne katalogi, manifest i kopie tekstów zgodne ze strukturą Atramentu.
+**Zapisz**, **Ctrl/Cmd+S** oraz **Zapisz pliki Scrivener** otwierają podgląd zmienionych źródeł dla powiązanego projektu. Najpierw zapisywana jest lokalna kopia pracy. Następnie zaznacz pliki i zatwierdź różnice: **−** to źródło, **+** to treść z Atramentu.
 
-Import nie zapisuje niczego w źródłowym folderze. Oryginalne nazwy, np. `3 Scena [88].txt`, zostają powiązane z identyfikatorami scen niezależnie od nazw wewnętrznych i tytułów. Zmiana tytułu albo przeniesienie sceny w drzewie nie zmienia jej nazwy źródłowej. Tekst przypisany do aktu lub rozdziału również jest zachowywany.
+- Lokalny import zapisuje do tego samego katalogu na urządzeniu; import z Drive aktualizuje pliki w wybranym eksporcie na tym samym koncie.
+- Zachowane są nazwy, położenie Draft/Notes i rzeczywisty format każdego pliku. TXT pozostaje TXT, RTF pozostaje RTF. Dotyczy to również opisów bohaterów i miejsc pochodzących z TXT — nie zmieniamy im rozszerzenia ani formatu.
+- TXT zachowuje UTF-8 lub UTF-16 LE/BE z BOM, BOM oraz zakończenia wierszy. Edytor scen nadal używa podzbioru Markdown Atramentu.
+- RTF zachowuje tekst, Unicode i akapity. Zmieniony dokument jest zapisywany jako tekstowy RTF; style czcionek nie są odtwarzane. Nietknięty dokument nie jest ponownie zapisywany. RTF z osadzonymi obiektami lub przypisami można odczytać, ale zapis jego edycji jest blokowany, aby ich nie usunąć.
+- Nowe sceny, postacie, miejsca i notatki utworzone w Atramencie pozostają w jego lokalnym projekcie i kopiach. Nie tworzą plików w eksporcie Scrivenera. Brakujące lub usunięte źródła nie są odtwarzane, a usunięcie elementu Atramentu nie usuwa oryginału.
 
-Obsługiwane kodowania: UTF-8, UTF-8 z BOM oraz UTF-16 LE/BE z BOM. Przy zapisie do źródła zachowujemy jego kodowanie, BOM i zakończenia wierszy. Tekst w edytorze korzysta z dotychczasowego podzbioru Markdown Atramentu; formatowanie edycji może więc wprowadzać znaczniki Markdown do pliku TXT. Limit: 2000 plików, 10 MB na plik, 100 MB na folder.
+Podczas pisania działa zapis lokalny. Zapis do eksportu wymaga powyższego zatwierdzenia. Brak internetu przy źródle Drive pozostawia pracę lokalnie i zgłasza brak możliwości synchronizacji.
 
-## Zapis edycji do lokalnych plików Scrivenera
+## Porównania, kopie i kolejne urządzenia
 
-1. Po edycji wybierz **Zapisz pliki Scrivener**.
-2. Sprawdź różnice: **−** oznacza tekst aktualnie zapisany w źródle Scrivenera, **+** — tekst z projektu Atramentu.
-3. Zaznacz pliki do nadpisania i wybierz **Zatwierdź zapis zaznaczonych plików**.
+Przed zapisem sprawdzamy ponownie SHA-256 pliku lokalnego lub treść, wersję i położenie pliku na Drive. Zmiana po wyświetleniu podglądu wymaga ponownego porównania. Drive używa wyłącznie aktualizacji istniejących identyfikatorów (`PATCH`) z `If-Match`; brak warunkowego zapisu lub prawa edycji blokuje operację. Nowe pliki, zmiany nazw i usuwanie nie są wykonywane.
 
-Aktualizowane są wyłącznie istniejące pliki o zapamiętanych, oryginalnych nazwach. Nie tworzymy, nie usuwamy i nie zmieniamy nazw plików źródłowych. Nowe sceny utworzone w Atramencie nie mają powiązania i są pomijane. Usunięcie sceny w Atramencie pozostawia jej plik w Scrivenerze. Brakujące oryginały są zgłaszane i pomijane.
+Kopie oryginalnych bajtów powstają przed zapisem. Dla folderów lokalnych są to `scrivener-backups/<operacja>/` w prywatnym katalogu danych aplikacji (Windows/Linux/Android); przeglądarka przechowuje trzy ostatnie zestawy w swoim magazynie. Przy bezpośrednim zapisie Drive kopie są w prywatnym stanie urządzenia — do trzech zestawów, z limitem 140 MB danych Base64. Nie są wysyłane jako pliki do źródła. Historia projektu stanowi dodatkową kopię treści.
 
-Plik zmieniony zewnętrznie po wyświetleniu podglądu wymaga ponownego porównania. Kopie oryginalnych bajtów są zapisywane przed nadpisaniem:
+Operacja wielu plików nie jest transakcją obejmującą cały eksport. Przy przerwaniu zapisane pliki pozostają; komunikat podaje liczbę ukończonych zapisów. Ponownie porównaj źródła przed kontynuowaniem.
 
-- Windows/Linux: `scrivener-backups/<identyfikator operacji>/` w prywatnym katalogu danych Atramentu, np. `%APPDATA%\Atrament` na Windowsie;
-- Android: ten sam podkatalog w prywatnej pamięci aplikacji;
-- przeglądarka: trzy ostatnie zestawy kopii w lokalnej bazie aplikacji.
+Powiązania ścieżek są częścią ZIP i zwykłej synchronizacji projektu Atramentu. Dostęp do folderu, identyfikator konta i wybór źródła są prywatnymi ustawieniami urządzenia. Po przeniesieniu projektu wybierz **Wskaż folder Scrivenera na tym urządzeniu…**, ponownie wskazując źródło lokalne lub Drive. **Zmień mapowanie plików TXT Scrivenera…** nadal pozwala wiązać elementy drzewa z istniejącymi plikami; zachowuje osobne powiązania kart, notatek i katalogów materiałów.
 
-Kopie natywne nie są automatycznie usuwane. Na komputerze można odtworzyć oryginalny TXT z katalogu kopii. Historia projektu jest dodatkowym zabezpieczeniem, a nie zamiennikiem kopii oryginalnych plików.
+Dla lokalnego eksportu pozostaje osobna opcja **Synchronizacja plików Scrivener z Drive…**. Porównuje źródła lokalne z istniejącymi plikami w odpowiadającym im eksporcie na Drive, pozwala wybrać kierunek i wymaga zatwierdzenia. Najpierw zapisz edycję z Atramentu do lokalnych źródeł. Projekt importowany bezpośrednio z Drive zapisujesz zwykłym przyciskiem Zapisz, bez pośredniego folderu lokalnego.
 
-## Osobna synchronizacja folderu Scrivenera z Google Drive
+## Zgoda Google i ograniczenia
 
-Ta opcja porównuje **lokalny folder synchronizacyjny Scrivenera** z **istniejącymi plikami** w wskazanym folderze Drive. Jest niezależna od automatycznej synchronizacji wersji projektu Atramentu.
+Dostęp do eksportu utworzonego poza Atramentem wymaga osobnej zgody na zakres **`https://www.googleapis.com/auth/drive`**. Przycisk połączenia informuje o dostępie do całego Dysku; kod zapisuje wyłącznie zatwierdzone istniejące pliki wybranego eksportu. Zwykłe połączenie do synchronizacji projektów Atramentu nadal używa `drive.file`. [Zakresy Google Drive](https://developers.google.com/workspace/drive/api/guides/api-specific-auth).
 
-1. Najpierw użyj **Zapisz pliki Scrivener**, aby przenieść edycję z projektu do plików na dysku. Wiersze z niezapisanymi w ten sposób zmianami są blokowane przy synchronizacji z Drive.
-2. Wybierz **Scrivener → Synchronizacja plików Scrivener z Drive…**.
-3. Wybierz **Połącz dostęp do plików Scrivener na Drive** i zaakceptuj osobną zgodę Google. Wymagana jest wcześniejsza konfiguracja klienta OAuth właściwego dla platformy, opisana w instrukcji instalatora.
-4. Wklej link lub identyfikator folderu Drive zawierającego pliki synchronizacyjne i wybierz **Porównaj pliki**. Nie wskazuj folderu niezmiennych wersji Atramentu.
-5. Dla plików o różnej treści zobaczysz obie daty, propozycję kierunku i podświetlone różnice. **−** to tekst lokalny, **+** to tekst z Drive.
-6. Zaznacz wybrane pliki i zatwierdź. Kierunek możesz zmienić: **Lokalny → Google Drive** albo **Google Drive → lokalny**. Przy równych lub nieznanych datach trzeba wybrać go samodzielnie.
+Dodaj zakres `drive` do konfiguracji zgody swojego projektu Google Cloud; klienci platform powinni należeć do tego samego projektu. Android korzysta z natywnych usług Google Play. Nie trzeba podawać hasła Google w Atramencie.
 
-Identyczna treść nie powoduje zapisu, nawet gdy daty różnią się. Różnice samego BOM lub zakończeń wierszy nie są zmianą tekstu. Lokalizacje są pamiętane tylko na urządzeniu; nie trafiają do eksportu ani synchronizacji projektu. Na kolejnym urządzeniu użyj **Wskaż folder Scrivenera na tym urządzeniu…**, a następnie podaj folder Drive.
+Limity: 2000 plików, 10 MB na plik, 100 MB całego eksportu. Obsługujemy bezpośrednie pliki Draft/Notes, bez dalszych podkatalogów. Parser i zapis Unicode RTF są oparte na [specyfikacji Microsoft](https://learn.microsoft.com/en-us/openspecs/exchange_server_protocols/ms-oxrtfex/1e44fa4c-3ea3-402c-8b21-fb19a617e43b).
 
-Przed zatwierdzonym zapisem ponownie sprawdzamy zawartość i wersję plików. Wysyłanie używa `PATCH` istniejącego identyfikatora z warunkiem `If-Match`. Jeśli API nie udostępnia ETag lub plik jest tylko do odczytu, wysyłanie jest blokowane. Plik przeniesiony, zmieniony albo usunięty po podglądzie wymaga nowego porównania. Jeśli operacja wielu plików przerwie się w połowie, ukończone zapisy pozostają — komunikat podaje ich liczbę. Ponownie porównaj foldery przed kontynuowaniem.
-
-**Nie wykonujemy zdalnego tworzenia plików, zmiany nazw ani usuwania.** Pliki muszą istnieć po obu stronach i mieć dokładnie te same nazwy, łącznie z wielkością liter. Brakujące pliki, duplikaty nazw na Drive i nowe pliki projektu są pomijane. Zatwierdzone pobranie zapisuje plik źródłowy i aktualizuje odpowiadającą mu kopię tekstu w otwartym projekcie; powiązania notatek są przeliczane. Przed wysłaniem kopia wcześniejszego tekstu z Drive trafia do historii lokalnej z dopiskiem „Scrivener Drive”.
-
-### Zgoda Google
-
-Dotychczasowe `drive.file` służy do plików aplikacji lub plików udostępnionych jej przez wybór Google. W celu pracy z dowolnym folderem utworzonym poza Atramentem osobny przycisk prosi o zakres **`https://www.googleapis.com/auth/drive`**, dający dostęp do całego Dysku. Kod funkcji zapisuje wyłącznie zatwierdzone pliki z wybranego folderu. Zwykłe połączenie w ustawieniach nadal prosi o `drive.file`. [Dokumentacja zakresów Google Drive](https://developers.google.com/workspace/drive/api/guides/api-specific-auth).
-
-Dodaj zakres `drive` do konfiguracji zgody w swoim projekcie Google Cloud. Przy aplikacji w trybie testowym używaj zarejestrowanego konta testowego; szersza dystrybucja może wymagać weryfikacji Google. Wszystkie klienty platform nadal powinny należeć do tego samego projektu Cloud. Na Androidzie autoryzację obsługują natywne usługi Google Play.
-
-## Platformy i testy
-
-Windows/Linux używają natywnego wyboru folderu i zapisu istniejących plików. Android używa systemowego wyboru folderu i uprawnień Storage Access Framework. Data po zapisie na Androidzie zależy od dostawcy dokumentów; identyczna treść nie jest ponownie wysyłana. W przeglądarce potrzebne jest wsparcie `showDirectoryPicker` i zgoda na zapis, np. Chrome/Edge przez HTTPS lub localhost.
-
-Testy używają syntetycznych plików i atrapy REST Google. Test Windows obejmuje rzeczywiste operacje na osobnym katalogu. Przekazany katalog 48 plików jest tylko odczytywany podczas testu importu. Prawdziwe logowanie, zapis na koncie Google i fizyczny tablet wymagają sprawdzenia w środowisku użytkownika.
+Testy zapisu używają plików syntetycznych i izolowanych katalogów, a testy REST — atrapy Drive. Przykładowe eksporty użytkownika są sprawdzane tylko przez odczyt. Rzeczywiste logowanie i zapis na koncie Google oraz wybór folderów na fizycznym tablecie wymagają sprawdzenia na urządzeniu użytkownika.

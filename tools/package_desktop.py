@@ -13,7 +13,7 @@ import zipfile
 ROOT=Path(__file__).resolve().parents[1]
 TOOLS=ROOT/'.build-tools'
 WORK=ROOT/'.build-work'
-VERSION='1.2.0'
+VERSION='1.3.1'
 
 
 def sources():
@@ -38,7 +38,16 @@ def windows(stage_only=False):
             target=payload/('Atrament.exe' if info.filename=='electron.exe' else info.filename)
             target.parent.mkdir(parents=True,exist_ok=True)
             target.write_bytes(archive.read(info))
-    for name,file in sources():
+    staged=dict(sources())
+    app_root=(payload/'resources/app').resolve()
+    if not app_root.is_relative_to((ROOT/'installers/windows/payload').resolve()):
+        raise ValueError('Unsafe generated application directory')
+    # Overlaying a previous build must not retain modules removed from the sources.
+    for previous in app_root.rglob('*'):
+        if previous.is_file() and 'resources/app/'+previous.relative_to(app_root).as_posix() not in staged:
+            if not previous.resolve().is_relative_to(app_root):raise ValueError('Unsafe generated source path')
+            previous.unlink()
+    for name,file in staged.items():
         destination=payload/name;destination.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(file,destination)
     (payload/'BUILD.json').write_text(json.dumps({'version':VERSION,**json.loads((TOOLS/'versions.json').read_text())},indent=2),encoding='utf-8')
     if stage_only:return

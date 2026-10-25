@@ -1,4 +1,5 @@
 import {t} from './i18n.js';
+import {validScrivenerPath,SCRIVENER_ROLES} from './scrivener-paths.js';
 export const uid = () => crypto.randomUUID ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 export const clone = value => structuredClone(value);
 export const escapeHTML = text => String(text).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -31,7 +32,7 @@ export function newProject(title = 'Moja nowa opowieść', sample = false) {
   const project = {version:1,id:uid(),title,kind:'Powieść',updatedAt:new Date().toISOString(),revision:0,
     files:{[file]:{id:file,name:sample?'01-poranek.txt':'pierwsza-scena.txt',title:sample?'Miasto jeszcze śpi':'Pierwsza scena',text:sample?'Miasto budziło się powoli. Za oknem kamienicy na Starym Mieście pierwsze promienie słońca kładły się na mokrym bruku. Helena stała przy kuchennym stole, obracając w dłoniach kopertę, której nie powinna była otwierać.\n\nNie było na niej adresu nadawcy. Tylko jej imię, napisane pochyłym pismem, które rozpoznałaby wszędzie.\n\n— **Niektóre historie nie kończą się wtedy, kiedy odkładamy książkę** — powiedział kiedyś Antoni. Wtedy nie rozumiała, co miał na myśli.\n\nTeraz, trzy lata później, wszystko zaczynało nabierać sensu.\n\nHelena podeszła do okna. W dole, przy wejściu do Kawiarni pod Lipą, ktoś rozkładał krzesła. Zwyczajny poranek. Zwyczajne miasto. A jednak coś się zmieniło.\n\n*Jeszcze jeden list*, pomyślała. *I już nic nie będzie takie samo.*':''}},
     nodes:[{id:root,parent:null,type:'root',title},{id:part,parent:root,type:'part',title:sample?'Akt I · Powrót':'Akt I'},{id:chapter,parent:part,type:'chapter',title:sample?'Rozdział 1 · List':'Rozdział 1'},{id:scene,parent:chapter,type:'scene',title:sample?'Miasto jeszcze śpi':'Pierwsza scena',fileId:file}],
-    characters:[],places:[],notes:[],whiteboard:[],activeFile:file,drive:null};
+    characters:[],places:[],notes:[],whiteboard:[],writingStats:{goal:null,days:{}},activeFile:file,drive:null};
   if(sample){
     project.files[second]={id:second,name:'02-spotkanie.txt',title:'Nieoczekiwane spotkanie',text:'Helena zatrzymała się przed drzwiami kawiarni.\n\nNapisz dalszy ciąg tej historii…'};
     project.nodes.push({id:uid(),parent:chapter,type:'scene',title:'Nieoczekiwane spotkanie',fileId:second});
@@ -50,6 +51,14 @@ export function validateProject(input) {
   const fail = () => {throw new Error(t('archive.invalidProject'));};
   if(!input || input.version !== 1 || typeof input.id !== 'string' || typeof input.title !== 'string' || !input.title.trim() || input.title.length>200 || !Array.isArray(input.nodes) || !Array.isArray(input.characters) || !Array.isArray(input.places) || !input.files || typeof input.files !== 'object' || Array.isArray(input.files)) fail();
   const p = clone(input), nodes = new Map();
+  p.writingStats??={goal:null,days:{}};
+  const stats=p.writingStats;
+  if(typeof stats!=='object'||Array.isArray(stats)||(stats.goal!==null&&(!Number.isSafeInteger(stats.goal)||stats.goal<1))||!stats.days||typeof stats.days!=='object'||Array.isArray(stats.days)||Object.keys(stats.days).length>100000)fail();
+  for(const [day,count] of Object.entries(stats.days)){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isSafeInteger(count))fail();
+    const date=new Date(`${day}T00:00:00Z`);
+    if(!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==day)fail();
+  }
   const validId = id => typeof id === 'string' && /^[\w-]{1,100}$/.test(id) && !['__proto__','constructor','prototype'].includes(id);
   if(!validId(p.id) || p.nodes.length > 10000 || Object.keys(p.files).length>10000) fail();
   for(const [id,file] of Object.entries(p.files)){
@@ -97,14 +106,23 @@ export function validateProject(input) {
   p.revision = Number.isSafeInteger(p.revision) ? p.revision : 0;
   p.kind = typeof p.kind==='string' ? p.kind : t('kind.novel');
   p.drive=null; // Device-specific account bindings and remote IDs are never trusted on import.
+  p.researchFolders??=[];
+  if(!Array.isArray(p.researchFolders)||p.researchFolders.length>2000)fail();
+  const folders=new Map();
+  for(const folder of p.researchFolders){
+    if(!folder||!validId(folder.id)||folders.has(folder.id)||!['characters','places'].includes(folder.kind)||typeof folder.title!=='string'||!folder.title.trim()||folder.title.length>150||typeof folder.description!=='string'||folder.description.length>10000000)fail();
+    folders.set(folder.id,folder);
+  }
+  for(const folder of p.researchFolders){const seen=new Set([folder.id]);let current=folder;while(current.parent!==null){current=folders.get(current.parent);if(!current||current.kind!==folder.kind||seen.has(current.id)||seen.size>=100)fail();seen.add(current.id);}}
+  for(const kind of ['characters','places'])for(const card of p[kind])if(card.folderId!==undefined&&folders.get(card.folderId)?.kind!==kind)fail();
   if(p.scrivener!==undefined){
     const mapping=p.scrivener;
-    if(!mapping||mapping.version!==1||!Array.isArray(mapping.entries)||mapping.entries.length>2000)fail();
+    if(!mapping||![1,2].includes(mapping.version)||!Array.isArray(mapping.entries)||mapping.entries.length>2000)fail();
     const names=new Set();for(const entry of mapping.entries){
-      if(!entry||typeof entry.name!=='string'||entry.name.length>255||! /\.txt$/i.test(entry.name)||/[\\/\x00-\x1f]/.test(entry.name)||names.has(entry.name)||!validId(entry.nodeId)||!['part','chapter','scene','folder'].includes(entry.role)||entry.fileId!==null&&!validId(entry.fileId))fail();names.add(entry.name);
+      if(!entry||!validScrivenerPath(entry.name)||names.has(entry.name.toLocaleLowerCase('pl'))||!validId(entry.nodeId)||!SCRIVENER_ROLES.filter(role=>role!=='ignore').includes(entry.role)||entry.fileId!==null&&!validId(entry.fileId)||mapping.version===1&&(entry.name.includes('/')||!entry.name.toLowerCase().endsWith('.txt')||!['part','chapter','scene','folder'].includes(entry.role))||mapping.version===2&&!['txt','rtf'].includes(entry.format))fail();names.add(entry.name.toLocaleLowerCase('pl'));
     }
     // Export only identities, never device paths, handles or Google credentials.
-    p.scrivener={version:1,entries:mapping.entries.map(({name,nodeId,fileId,role})=>({name,nodeId,fileId,role}))};
+    p.scrivener={version:mapping.version,entries:mapping.entries.map(({name,nodeId,fileId,role,format})=>({name,nodeId,fileId,role,...(mapping.version===2?{format}:{})}))};
   }
   return p;
 }
