@@ -23,7 +23,9 @@ export function createOperationProgress(elements){
     }
   }
   let shownAt=0;
-  function start(key,priority=0){
+  function start(key,priority=0,{automatic=false}={}){
+    // Background work never changes or prolongs feedback for a manual operation.
+    if(automatic)return {update(){},finish(){}};
     if(elements.every(element=>element.hidden))shownAt=performance.now();
     const operation={key,priority,started:performance.now()};active.add(operation);render();
     return {

@@ -7,7 +7,7 @@ from sync_checks import HOST as DRIVE_HOST, Cloud
 
 
 GATES = '''()=>{
-    window.heldMethods=new Set();window.heldCalls=[];
+    window.heldMethods=new Set(JSON.parse(sessionStorage.getItem('held-methods')||'[]'));window.heldCalls=[];
     const request=atramentHost.request;
     atramentHost.request=async(method,params)=>{
         if(heldMethods.has(method))await new Promise((resolve,reject)=>heldCalls.push({resolve,reject,method}));
@@ -39,6 +39,30 @@ def above_document(page, selector):
     assert feedback['y']+feedback['height'] <= document['y']+1
 
 
+def layout(page):
+    return page.evaluate("""()=>{
+        const rect=selector=>{const r=document.querySelector(selector).getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height};};
+        return {document:rect('#document-scroll'),editor:rect('#editor'),scroll:document.querySelector('#document-scroll').scrollTop};
+    }""")
+
+
+def in_header(page, selector):
+    feedback = page.locator(selector).bounding_box()
+    frame = page.locator('.system-feedback').bounding_box()
+    title = page.locator('.breadcrumb').bounding_box()
+    count = page.locator('#writing-progress').bounding_box()
+    assert title['x']+title['width'] <= frame['x']
+    assert frame['x']+frame['width'] <= count['x']
+    assert feedback['y'] >= frame['y']
+    assert feedback['y']+feedback['height'] <= frame['y']+frame['height']+1
+    above_document(page, selector)
+
+
+def background(page):
+    assert page.locator('#operation-progress').get_attribute('hidden') is not None
+    assert page.locator('#dialog-operation-progress').get_attribute('hidden') is not None
+
+
 def run_progress_checks(browser, url, artifacts):
     context = browser.new_context(viewport={'width': 1440, 'height': 1000})
     context.add_init_script('('+HOST+')('+json.dumps(fixture())+');('+GATES+')()')
@@ -50,38 +74,67 @@ def run_progress_checks(browser, url, artifacts):
         page.wait_for_selector('#app[aria-busy="false"]')
         idle(page)
         page.evaluate("heldMethods.add('saveProject')")
-        page.locator('#editor').fill('Saving progress')
+        page.locator('#editor').fill('Saving progress\n\n'*60)
+        page.evaluate("""()=>{
+            const text=document.createTreeWalker(document.querySelector('#editor'),NodeFilter.SHOW_TEXT).nextNode();
+            const range=document.createRange();range.setStart(text,3);range.setEnd(text,5);
+            getSelection().removeAllRanges();getSelection().addRange(range);
+            document.querySelector('#document-scroll').scrollTop=240;
+        }""")
+        before = layout(page)
         page.wait_for_function('()=>heldCalls.length===1')
+        background(page)
+        assert layout(page) == before
+        assert page.evaluate("()=>{const s=getSelection();return [s.anchorOffset,s.focusOffset,s.toString()];}") == [3, 5, 'in']
+        # A manual save queued behind autosave has its own visible lifetime.
+        page.locator('[data-action="save"]').click()
         active(page, 'Zapisywanie projektu')
+        in_header(page, '#operation-progress')
+        assert layout(page) == before
         assert page.locator('#operation-progress progress').get_attribute('value') is None
-        above_document(page, '#operation-progress')
-        # A second queued save must survive completion of the first save.
-        page.evaluate('()=>{window.queuedSave=window.atramentFlush();heldCalls.shift().resolve();}')
+        page.evaluate('heldCalls.shift().resolve()')
         page.wait_for_function('()=>heldCalls.length===1')
         active(page, 'Zapisywanie projektu')
         page.evaluate('releaseCalls()')
         idle(page)
-
-        page.locator('[data-action="save"]').click()
         page.wait_for_selector('#toast')
-        above_document(page, '#toast')
-        for width in [390, 1440]:
+        assert layout(page) == before
+        for width in [390, 600, 900, 1440]:
             page.set_viewport_size({'width': width, 'height': 1000})
-            above_document(page, '#toast')
+            in_header(page, '#toast')
             assert page.locator('body').evaluate('el=>el.scrollWidth<=innerWidth')
+            before = layout(page)
+            page.locator('[data-action="save"]').click()
+            idle(page)
+            assert layout(page) == before
         page.screenshot(path=str(artifacts/'feedback-top.png'))
+        before = layout(page)
+        page.wait_for_selector('#toast', state='hidden')
+        assert layout(page) == before
 
-        # The feedback remains visible in focus mode without covering the manuscript.
+        # Long errors stay within the same frame and remain readable by scrolling.
+        page.evaluate("window.dispatchEvent(new CustomEvent('native-error',{detail:Error('Long error message '.repeat(80))}))")
+        in_header(page, '#notice')
+        assert layout(page) == before
+        assert page.locator('#notice').evaluate('el=>el.scrollHeight>el.clientHeight')
+        page.evaluate("document.querySelector('#notice').hidden=true")
+
+        # Autosave and its errors must never reveal chrome over text in focus mode.
         page.locator('#focus-button').click()
         page.evaluate("heldMethods.add('saveProject')")
         page.locator('#editor').fill('Saving in focus mode')
         page.wait_for_function('()=>heldCalls.length===1')
-        active(page, 'Zapisywanie projektu')
-        above_document(page, '#operation-progress')
-        page.evaluate('releaseCalls()')
-        idle(page)
+        page.wait_for_timeout(300)
+        before = layout(page)
+        background(page)
+        assert not page.locator('#app').evaluate("el=>el.classList.contains('focus-tools-visible')")
+        page.evaluate('releaseCalls(true)')
+        page.wait_for_function("()=>document.querySelector('#notice').textContent.includes('Test operation failed')")
+        assert layout(page) == before
+        assert not page.locator('#app').evaluate("el=>el.classList.contains('focus-tools-visible')")
         page.locator('#focus-reveal').click()
         page.locator('#focus-exit-button').click()
+        page.evaluate("document.querySelector('#notice').hidden=true")
 
         page.locator('[data-action="scrivener-menu"]').click()
         page.locator('[data-action="scrivener-import"]').click()
@@ -110,6 +163,17 @@ def run_progress_checks(browser, url, artifacts):
         page.wait_for_function("()=>!document.querySelector('#dialog').open")
         idle(page)
         above_document(page, '#toast')
+
+        # Pause the source check during the next application startup.
+        page.evaluate("sessionStorage.setItem('held-methods',JSON.stringify(['scrivenerRead']))")
+        page.reload()
+        page.wait_for_function("()=>heldCalls.some(call=>call.method==='scrivenerRead')")
+        background(page)
+        before = layout(page)
+        page.evaluate('releaseCalls()')
+        page.wait_for_selector('#app[aria-busy="false"]')
+        assert layout(page) == before
+        page.evaluate("sessionStorage.removeItem('held-methods')")
 
         # Rejected operations must clear the bar and leave the error visible.
         page.evaluate("heldMethods.add('scrivenerRead')")
@@ -161,9 +225,25 @@ def run_progress_checks(browser, url, artifacts):
             held.remove(request)
         idle(page)
         page.screenshot(path=str(artifacts/'drive-sync-complete.png'))
+        # The same Drive transfers started by the edit timer stay silent.
+        pause['upload'] = True
+        page.locator('#editor').fill('Background Drive upload')
+        before = layout(page)
+        page.wait_for_function("()=>document.querySelector('#sync-status').textContent.includes('Synchronizacja')")
+        page.wait_for_timeout(100)
+        assert held
+        background(page)
+        assert layout(page) == before
+        pause['upload'] = False
+        for request in held[:]:
+            cloud.route(request)
+            held.remove(request)
+        page.wait_for_function("()=>document.querySelector('#sync-status').textContent.includes('Zsynchronizowano')")
+        background(page)
+        assert layout(page) == before
     finally:
         context.close()
-    print('PASS top feedback on desktop/mobile/focus, queued saves, modal Scrivener progress, errors and Drive file counts', flush=True)
+    print('PASS stable header feedback, silent autosave/startup/Drive sync, manual queued saves, focus, errors and file counts', flush=True)
 
 
 if __name__ == '__main__':

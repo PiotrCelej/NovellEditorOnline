@@ -109,17 +109,25 @@ dialog{border:1px solid #dfe3d6;border-radius:12px;padding:0;width:min(560px,cal
 
 .scrivener-source-preview{white-space:pre-wrap;max-height:220px;overflow:auto;max-width:420px;font:13px/1.5 monospace}.scrivener-drive-folders{max-height:42vh;overflow:auto}.research-folder{padding-left:10px;margin:4px 0}.research-folder>summary{cursor:pointer}.research-folder>summary button{font-size:max(var(--ui-min-font-size,0px),12px);text-align:left}
 
-/* Let the menu wrap when a wide sidebar leaves little space for its controls. */
-.workspace-header{height:auto;flex-wrap:wrap;padding-top:12px;padding-bottom:12px;row-gap:8px}
-.workspace-header .breadcrumb{flex:1 1 130px}
-.header-actions{flex-wrap:wrap;gap:8px 12px;min-width:0;max-width:100%}
+/* Reserve a fixed feedback slot between the scene name and writing counts. */
+.workspace-header{height:auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto;padding-top:12px;padding-bottom:12px;gap:8px 12px}
+.header-actions{grid-column:1/-1;justify-self:end;flex-wrap:wrap;gap:8px 12px;min-width:0;max-width:100%}
+.header-actions .sync-status{width:140px;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .writing-progress{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap;max-width:100%;min-height:34px;padding:6px 8px;border:1px solid var(--line);border-radius:5px;font-size:12px;font-variant-numeric:tabular-nums;text-align:left;overflow-wrap:anywhere}
 .writing-progress:hover{background:var(--surface)}
 #writing-total{color:var(--muted)}
-@media(max-width:760px){.workspace-header{height:auto;padding-top:8px;padding-bottom:8px}.header-actions{gap:6px 8px}.workspace-header .breadcrumb{flex-basis:100%}}
+@media(max-width:760px){.workspace-header{padding-top:8px;padding-bottom:8px;gap:6px}.header-actions{gap:6px 8px}.writing-progress{gap:3px;padding:4px;font-size:max(var(--ui-min-font-size,0px),11px)}}
 
-/* System feedback stays above the manuscript, including in focus mode. */
-.system-feedback{flex-shrink:0;min-width:0;position:relative;z-index:13}
+/* Messages share this bounded frame; appearing/disappearing never resizes chrome. */
+.system-feedback{display:grid;grid-template-rows:minmax(0,1fr);min-width:0;height:48px;overflow:hidden;border:1px solid var(--line);border-radius:5px;background:var(--paper)}
+.system-feedback>div{grid-area:1/1;min-width:0;min-height:0;max-height:100%;margin:0;border:0;border-radius:4px;font-size:12px;line-height:1.4;padding:5px 7px;overflow:auto;overflow-wrap:anywhere}
+.system-feedback .notice:not([hidden])~.toast,.system-feedback .operation-progress:not([hidden])~.toast{display:none}
+.system-feedback .notice:not([hidden])~.operation-progress .operation-description{visibility:hidden}
+.system-feedback .operation-progress{position:relative;background:transparent;overflow:hidden;pointer-events:none}
+.system-feedback .operation-description{gap:4px;margin:0;font-size:max(var(--ui-min-font-size,0px),11px);line-height:1.3;flex-wrap:nowrap}
+.system-feedback .operation-label{min-width:0;max-height:29px;overflow:hidden}
+.system-feedback .operation-count{white-space:nowrap}
+.system-feedback .operation-progress progress{position:absolute;bottom:3px;left:7px;width:calc(100% - 14px);height:3px}
 .focus-mode .editor-chrome{z-index:14}
 .focus-mode .focus-reveal{z-index:15}
 .operation-progress{padding:9px 24px 11px;background:var(--surface);border-bottom:1px solid var(--line);color:var(--green);font-size:12px}

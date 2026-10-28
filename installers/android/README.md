@@ -2,6 +2,8 @@
 
 Wersja **1.3.1** dodaje licznik dzienny w górnym menu: **wynik netto/cel (suma słów w scenach)**. Kliknij licznik, aby ustawić cel; puste pole oznacza `N`. Dane są zapisywane z projektem w `projekt.json`.
 
+Pakiet przebudowany **28 października 2026** zawiera stałą ramkę komunikatów między nazwą sceny a licznikiem słów. Komunikaty nie przesuwają tekstu, a pasek postępu pojawia się tylko przy ręcznym zapisie lub synchronizacji. Automatyczne operacje nie wysuwają narzędzi nad tekst w trybie skupienia.
+
 Wymagania: Android 8.0+ (API 26), tablet o szerokości co najmniej 600 dp i aktualny **Android System WebView**. Układ jest przeznaczony dla tabletów w orientacji pionowej i poziomej; sekcja boczna pozostaje dostępna obok tekstu. Telefony nie są celem tej wersji. APK działa na różnych architekturach procesora, bez osobnego Pythona, Node lub serwera. Google Play services i konto Google są potrzebne wyłącznie do synchronizacji Drive.
 
 ## Instalacja bez komputera
@@ -28,7 +30,7 @@ sh install.sh NUMER_SERYJNY
 
 Aktualizacja używa `adb install -r` i zachowuje dane, jeżeli pakiet podpisano tym samym kluczem. Publiczne odciski użytego certyfikatu są w `CERTIFICATE.txt`. Prywatny klucz nie jest częścią instalatora. Nie odinstalowuj wcześniejszej wersji w celu aktualizacji przed wykonaniem kopii ZIP.
 
-**Pakiet z 28 października 2026:** dostępny lokalnie klucz ma odcisk SHA-1 `5F:F0:BB:69:DD:F0:48:52:7F:98:1F:91:24:F2:5C:CA:3E:8A:93:BB`, inny niż wcześniejsze wydanie (`58:37:48:12:44:81:94:03:DF:3B:8A:E4:CB:B4:72:E5:D1:02:56:9B`). Nowe APK nie zaktualizuje instalacji podpisanej wcześniejszym kluczem. Aby zachować możliwość takiej aktualizacji, trzeba przebudować APK z oryginalnym kluczem. Przed ewentualnym odinstalowaniem wykonaj eksport projektów; odinstalowanie usuwa prywatne dane aplikacji.
+**Aktualny pakiet z 28 października 2026:** APK podpisano lokalnie dostępnym kluczem o odcisku SHA-1 `58:37:48:12:44:81:94:03:DF:3B:8A:E4:CB:B4:72:E5:D1:02:56:9B`, zgodnym ze starszym wydaniem. Można nim aktualizować instalacje podpisane tym samym certyfikatem. Poprzednia kompilacja opisana w tym repozytorium używała certyfikatu `5F:F0:BB:69:DD:F0:48:52:7F:98:1F:91:24:F2:5C:CA:3E:8A:93:BB`; takiej instalacji obecne APK nie zaktualizuje. Aktualizacja tej instalacji wymaga APK podpisanego jej kluczem. Przed ewentualnym odinstalowaniem wykonaj eksport projektów; odinstalowanie usuwa prywatne dane aplikacji.
 
 ## Pliki projektu i kopie
 
@@ -71,7 +73,7 @@ Ten status wskazuje, że Google nie rozpoznaje aplikacji po nazwie pakietu i cer
    | Pole | Wartość |
    | --- | --- |
    | Package name | `pl.atrament.editor` |
-   | SHA-1 certificate fingerprint | `5F:F0:BB:69:DD:F0:48:52:7F:98:1F:91:24:F2:5C:CA:3E:8A:93:BB` |
+   | SHA-1 certificate fingerprint | `58:37:48:12:44:81:94:03:DF:3B:8A:E4:CB:B4:72:E5:D1:02:56:9B` |
 
    Odcisk pochodzi z wiersza **`Signer #1 certificate SHA-1 digest`** w [CERTIFICATE.txt](CERTIFICATE.txt). Nie używaj wiersza `public key SHA-1 digest`, SHA-256 ani sumy pliku APK z `SHA256SUMS.txt`. Przy innym APK porównaj certyfikat faktycznie zainstalowanej wersji; własny build debug/release lub dystrybucja z Google Play może mieć inny podpis i wymagać osobnego klienta Android.
 3. W tym projekcie włącz **Google Drive API**, skonfiguruj ekran zgody i, jeśli aplikacja jest w trybie testowym, dodaj używane konto w **Audience → Test users**.

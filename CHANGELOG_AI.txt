@@ -1,7 +1,21 @@
 ATRAMENT — OPIS ZMIAN I KONTEKST DLA AGENTA AI
 Aktualizacja: 2026-10-28
 Kodowanie: UTF-8
-Wersje: Windows/Linux/Android 1.3.1; Android versionCode=5; cache źródeł PWA atrament-shell-v20.
+Wersje: Windows/Linux/Android 1.3.1; Android versionCode=5; cache źródeł PWA atrament-shell-v22.
+
+2026-10-28 — STAŁA RAMKA KOMUNIKATÓW I CICHE OPERACJE AUTOMATYCZNE
+
+- Ramka o stałej wysokości między nazwą sceny a licznikiem słów;
+  długie komunikaty przewijają się wewnątrz, bez zmiany położenia tekstu.
+- Pasek postępu tylko dla ręcznego zapisu i synchronizacji. Autozapis,
+  automatyczny Drive i kontrola źródeł Scrivenera przy starcie są bez paska.
+- Automatyczne komunikaty i błędy nie wysuwają narzędzi w trybie skupienia.
+- Cache PWA v22 odświeża wspólny interfejs aplikacji.
+- Walidacja: pełny tests/browser_checks.py, tests/progress_checks.py
+  (geometria, przewinięty tekst i zaznaczenie, mobile, focus, Drive, Scrivener)
+  oraz 4 testy unittest PASS. APK Android przebudowany i podpisany tym
+  samym kluczem (SHA-1 583748...), sprawdzone zasoby, podpis v2/v3,
+  manifest i wyrównanie; zaktualizowana suma SHA-256. Desktop bez przebudowy.
 
 2026-10-28 — NIEMIECKI, FRANCUSKI I HISZPAŃSKI
 

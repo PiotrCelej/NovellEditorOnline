@@ -26,7 +26,17 @@
     <main class="workspace">
       <button id="focus-reveal" class="focus-reveal" data-i18n-aria-label="focus.reveal" aria-label="" aria-controls="editor-chrome" aria-expanded="false"></button>
       <div id="editor-chrome" class="editor-chrome">
-      <header class="workspace-header"><div class="breadcrumb"><button class="icon-button menu-button" data-action="sidebar" aria-label="" data-i18n-aria-label="sidebar.open">☰</button><span id="breadcrumb" data-i18n="manuscript"></span></div><div class="header-actions"><button id="writing-progress" class="quiet-button writing-progress" data-action="writing-goal"><span id="writing-daily">0/N</span> <span id="writing-total">(0)</span></button><button class="sync-status quiet-button" data-action="settings" id="sync-status"><span aria-hidden="true">☁</span> Zapis lokalny</button><button class="primary-button" data-action="save"><span aria-hidden="true">✓</span> <span data-i18n="save"></span> <kbd>Ctrl S</kbd></button><button class="secondary-button contrast-toggle" data-action="contrast" id="contrast-toggle" aria-pressed="false" data-i18n-aria-label="contrast.enable" data-i18n-title="contrast.enable"><span aria-hidden="true">&#9680;</span><span data-i18n="contrast.label"></span></button></div></header>
+      <header class="workspace-header"><div class="breadcrumb"><button class="icon-button menu-button" data-action="sidebar" aria-label="" data-i18n-aria-label="sidebar.open">☰</button><span id="breadcrumb" data-i18n="manuscript"></span></div>
+      <div class="system-feedback">
+        <div id="notice" class="notice" role="status" tabindex="0" hidden></div>
+        <div id="operation-progress" class="operation-progress" hidden>
+          <div class="operation-description" role="status"><span class="operation-label"></span><span class="operation-count"></span></div>
+          <progress max="1"></progress>
+        </div>
+        <div class="toast" id="toast" role="status" tabindex="0" hidden></div>
+      </div>
+      <button id="writing-progress" class="quiet-button writing-progress" data-action="writing-goal"><span id="writing-daily">0/N</span> <span id="writing-total">(0)</span></button>
+      <div class="header-actions"><button class="sync-status quiet-button" data-action="settings" id="sync-status"><span aria-hidden="true">☁</span> Zapis lokalny</button><button class="primary-button" data-action="save"><span aria-hidden="true">✓</span> <span data-i18n="save"></span> <kbd>Ctrl S</kbd></button><button class="secondary-button contrast-toggle" data-action="contrast" id="contrast-toggle" aria-pressed="false" data-i18n-aria-label="contrast.enable" data-i18n-title="contrast.enable"><span aria-hidden="true">&#9680;</span><span data-i18n="contrast.label"></span></button></div></header>
       <div class="toolbar" role="toolbar" aria-label="" data-i18n-aria-label="toolbar.label">
         <div class="tool-group"><select id="block-format" aria-label="" data-i18n-aria-label="format.label"><option value="p" data-i18n="format.normal"></option><option value="h1" data-i18n="format.h1"></option><option value="h2" data-i18n="format.h2"></option><option value="h3" data-i18n="format.h3"></option></select></div>
         <div class="tool-group"><button data-command="bold" id="bold-button" title="" data-i18n-title="format.boldHelp" aria-label="" data-i18n-aria-label="format.bold" aria-pressed="false"><b>B</b></button><button data-command="italic" id="italic-button" title="" data-i18n-title="format.italicHelp" aria-label="" data-i18n-aria-label="format.italic" aria-pressed="false"><i>I</i></button></div>
@@ -35,14 +45,6 @@
         <div class="toolbar-spacer"></div><button data-action="note-add" id="note-add-button" aria-label="" data-i18n-aria-label="notes.add" title="" data-i18n-title="notes.add">✎+</button><button data-action="notes-toggle" id="notes-toggle" class="notes-toggle" aria-label="" data-i18n-aria-label="notes.title" aria-controls="notes-panel" aria-expanded="false" aria-pressed="false" title="" data-i18n-title="notes.show"><span aria-hidden="true">▤</span><span data-i18n="notes.title"></span><span id="notes-count" class="notes-count">0</span></button><button data-action="highlights" class="highlight-toggle" id="highlight-toggle" title="" data-i18n-title="highlights.disable" aria-label="" data-i18n-aria-label="highlights.accessible" aria-pressed="true"><span class="highlight-symbol" aria-hidden="true">a</span><span data-i18n="highlights.label"></span><span id="highlight-state" class="highlight-state" data-i18n="highlights.on"></span></button><button data-action="download" title="" data-i18n-title="download.help" aria-label="" data-i18n-aria-label="download.label">↓</button><button data-action="focus" id="focus-button" title="" data-i18n-title="focus.enter" aria-label="" data-i18n-aria-label="focus.enter" aria-pressed="false">⛶</button>
         <button id="focus-exit-button" class="focus-exit-button" data-action="focus-exit" title="" data-i18n-title="focus.closeFullscreen" aria-label="" data-i18n-aria-label="focus.closeFullscreen"><span aria-hidden="true">⤡</span><span data-i18n="focus.closeFullscreen"></span></button>
       </div>
-      </div>
-      <div class="system-feedback">
-        <div id="notice" class="notice" role="status" hidden></div>
-        <div class="toast" id="toast" role="status" hidden></div>
-        <div id="operation-progress" class="operation-progress" hidden>
-          <div class="operation-description" role="status"><span class="operation-label"></span><span class="operation-count"></span></div>
-          <progress max="1"></progress>
-        </div>
       </div>
       <div class="scene-workspace" id="scene-workspace">
       <div class="document-scroll" id="document-scroll"><div class="document-heading"><div><span class="eyebrow" id="scene-label"></span><h1 id="document-title" data-i18n="project.dialog"></h1><p id="document-meta"></p></div><button class="icon-button" data-action="file-settings" aria-label="" data-i18n-aria-label="scene.properties" title="" data-i18n-title="file.edit">•••</button></div>

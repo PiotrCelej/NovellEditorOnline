@@ -15,7 +15,7 @@ export function createScrivener({getProject,getSettings,saveSettings,drive,isSyn
   const sourceId=source=>JSON.stringify(source.type==='drive'?['drive',source.folderId,source.account]:['local',source.id]);
   async function snapshot(project,source){const saved=await getState(snapshotKey(project.id));return saved?.source===sourceId(source)?saved.files:{};}
   async function remember(project,source,files){await putState(snapshotKey(project.id),{source:sourceId(source),files});}
-  async function run(action){if(busy||isSyncing())throw new Error(t('sync.alreadyBusy'));busy=true;const progress=operationProgress.start('progress.scrivenerSync',1);try{return await action(progress);}catch(error){if(error.name!=='AbortError')throw error;}finally{progress.finish();busy=false;}}
+  async function run(action,{automatic=false}={}){if(busy||isSyncing())throw new Error(t('sync.alreadyBusy'));busy=true;const progress=operationProgress.start('progress.scrivenerSync',1,{automatic});try{return await action(progress);}catch(error){if(error.name!=='AbortError')throw error;}finally{progress.finish();busy=false;}}
   function wide(){ $('#dialog').classList.add('scrivener-dialog');}
   function ensure(source,revision){if(getProject()!==source||source.revision!==revision)throw new Error(t('scrivener.stale'));}
   async function binding(project){const value=await getState(bindingKey(project.id));if(!value)throw new Error(t('scrivener.chooseAgain'));return typeof value==='string'?{type:'local',id:value}:value;}
@@ -172,7 +172,7 @@ export function createScrivener({getProject,getSettings,saveSettings,drive,isSyn
         await remember(project,source,{...observed,...sourceSnapshot(accepted)});
         $('#dialog').close();toast(t('scrivener.sourcesImported',{count}));
       }));wide();if(added.length)wireAssignment(added,project);
-    });
+    },{automatic});
   }
   async function saveDriveBackup(project,files){
     const key=remoteKey(project.id),config=await getState(key)||{},row={date:new Date().toISOString(),files:files.map(file=>({name:file.name,base64:bytesToBase64(file.bytes)}))};

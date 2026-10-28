@@ -34,7 +34,7 @@ const whiteboard=createWhiteboard({getProject:()=>project,change:()=>{ui.closed.
 const scrivener=createScrivener({getProject:()=>project,getSettings:()=>settings,saveSettings,drive,isSyncing:()=>syncing,persist,replaceProject,change,renderAll,showDialog,formShell,field,input,toast,operationProgress});
 
 function toast(message){$('#toast').textContent=message;$('#toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').hidden=true,4500);}
-function notice(message='',error=false){$('#notice').textContent=message;$('#notice').classList.toggle('error',error);$('#notice').hidden=!message;if(message)focusMode.reveal();}
+function notice(message='',error=false){$('#notice').textContent=message;$('#notice').classList.toggle('error',error);$('#notice').hidden=!message;}
 function report(error){console.error(error);notice(error.message||t('error.generic'),true);const target=$('#form-error');if(target)target.textContent=error.message;}
 window.addEventListener('native-error',event=>report(event.detail));
 function recoverJournal(){try{localStorage.setItem('atrament-recovery',JSON.stringify(project));}catch{ /* IndexedDB remains the primary store; quota errors are reported by persist(). */ }}
@@ -42,7 +42,6 @@ function change(render=true){project.revision++;project.updatedAt=new Date().toI
 async function persist(){
   clearTimeout(saveTimer);
   const snapshot=clone(project);
-  const progress=operationProgress.start('progress.saving');
   const operation=writeQueue.catch(()=>{}).then(async()=>{
     await putState('project',snapshot);
     try{await projectFolder.save(snapshot);return null;}catch(error){return error;}
@@ -52,7 +51,6 @@ async function persist(){
     if(folderError)notice(t('folder.failed',{message:folderError.message}),true);
     return folderError;
   }catch(error){saveFailed=true;recoverJournal();$('#save-status').textContent=t('status.failed');throw new Error(t('storage.failed'));}
-  finally{progress.finish();}
 }
 window.atramentFlush=()=>project&&!locked?persist():Promise.resolve();
 async function saveSettings(){await putState('settings',settings);applySettings();renderSync();}
@@ -298,7 +296,7 @@ async function syncProject({automatic=false,discover=false}={}){
   if(syncing){if(!automatic)toast(t('sync.alreadyBusy'));return;}
   if(automatic&&(document.hidden||$('#dialog').open||composing||syncConflict===project.id||Date.now()<syncRetryAt))return;
   syncing=true;renderSync();
-  const progress=operationProgress.start(settings.destination==='drive'?'progress.driveSync':'progress.saving',1);
+  const progress=operationProgress.start(settings.destination==='drive'?'progress.driveSync':'progress.saving',1,{automatic});
   try{
     const folderError=await persist();if(folderError)throw folderError;
     if(settings.destination!=='drive'){if(!automatic)toast(t('saved.local'));return;}
