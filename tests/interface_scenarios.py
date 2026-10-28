@@ -9,6 +9,8 @@ def run_interface_checks(page, context, artifacts):
     original_html = page.locator('#editor').inner_html()
     original_project = page.evaluate("async()=> (await (await import('/static/storage.js')).getState('project'))")
     page.locator('#sidebar [data-action="settings"]').click()
+    assert page.locator('#setting-language option').evaluate_all('els=>els.map(el=>[el.value,el.textContent])') == [
+        ['pl', 'Polski'], ['en', 'English'], ['de', 'Deutsch'], ['fr', 'Français'], ['es', 'Español']]
     assert page.locator('#setting-size option').evaluate_all('els=>els.map(el=>Number(el.value))') == list(range(8, 33, 2))
     page.locator('#setting-size').select_option('8')
     page.wait_for_function("()=>getComputedStyle(document.querySelector('#editor')).fontSize==='8px'")
@@ -58,7 +60,7 @@ def run_interface_checks(page, context, artifacts):
     assert page.evaluate("async()=>{const {t}=await import('/static/i18n.js');return t('constructor')==='constructor' && t('missing.message')==='missing.message';}")
     print('PASS sizes 8–32, English dialogs/messages, saved preferences and unchanged manuscript', flush=True)
 
-    # Both dictionaries belong to the offline shell, so switching needs no network.
+    # Every dictionary belongs to the offline shell; switching and reloading need no network.
     page.evaluate('async()=>{await navigator.serviceWorker.ready;}')
     context.set_offline(True)
     page.reload()
@@ -67,11 +69,43 @@ def run_interface_checks(page, context, artifacts):
     page.locator('#sidebar [data-action="settings"]').click()
     page.locator('#setting-language').select_option('pl')
     page.wait_for_function("()=>document.querySelector('#dialog-title').textContent==='Twoja pracownia'")
+    for language, locale, studio, save, normal, character, invalid in [
+        ('de', 'de-DE', 'Dein Atelier', 'Speichern', 'Normaler Text', 'Neue Figur',
+         'Ungültiges oder nicht unterstütztes Projektformat.'),
+        ('fr', 'fr-FR', 'Votre atelier', 'Enregistrer', 'Texte normal', 'Nouveau personnage',
+         'Format de projet invalide ou non pris en charge.'),
+        ('es', 'es-ES', 'Tu taller', 'Guardar', 'Texto normal', 'Nuevo personaje',
+         'Formato de proyecto no válido o no compatible.'),
+    ]:
+        page.locator('#setting-language').select_option(language)
+        page.wait_for_function("title=>document.querySelector('#dialog-title').textContent===title", arg=studio)
+        page.wait_for_function("async language=>(await (await import('/static/storage.js')).getState('settings')).language===language", arg=language)
+        assert page.locator('html').get_attribute('lang') == language
+        assert page.locator('[data-action="save"] [data-i18n="save"]').inner_text() == save
+        assert page.locator('#block-format option').first.inner_text() == normal
+        assert page.evaluate("async()=>(await import('/static/i18n.js')).locale()") == locale
+        assert page.evaluate("async()=>{try{(await import('/static/model.js')).validateProject({});}catch(error){return error.message;}}") == invalid
+        assert page.evaluate("async()=> (await import('/static/i18n.js')).t('import.largeFile',{name:'é.txt'})").count('é.txt') == 1
+        assert page.locator('#editor').inner_html() == original_html
+        page.screenshot(path=str(artifacts / f'settings-{language}.png'))
+        page.locator('#dialog-close').click()
+        page.locator('[data-action="add-characters"]').click()
+        assert page.locator('#dialog-title').inner_text() == character
+        page.locator('#dialog-close').click()
+        page.reload()
+        page.wait_for_selector('#app[aria-busy="false"]')
+        assert page.locator('html').get_attribute('lang') == language
+        assert page.locator('#editor').inner_text() == original_text
+        current_project = page.evaluate("async()=> (await (await import('/static/storage.js')).getState('project'))")
+        assert current_project['files'] == original_project['files']
+        assert current_project['nodes'] == original_project['nodes']
+        page.locator('#sidebar [data-action="settings"]').click()
+        assert page.locator('#setting-language').input_value() == language
     page.locator('#setting-language').select_option('en')
     page.wait_for_function("()=>document.querySelector('#dialog-title').textContent==='Your studio'")
     page.locator('#dialog-close').click()
     context.set_offline(False)
-    print('PASS offline launch in English and language switching without a connection', flush=True)
+    print('PASS all five languages offline, translated dialogs/errors, saved language and unchanged manuscript', flush=True)
 
     # Observe the real fullscreen API, while retaining a deterministic failure case.
     page.evaluate('''()=>{

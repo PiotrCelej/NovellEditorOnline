@@ -1,11 +1,15 @@
 import pl from './locales/pl.js';
 import en from './locales/en.js';
+import de from './locales/de.js';
+import fr from './locales/fr.js';
+import es from './locales/es.js';
 
-const catalogs={pl,en};
+const catalogs={pl,en,de,fr,es};
+const locales={pl:'pl-PL',en:'en-GB',de:'de-DE',fr:'fr-FR',es:'es-ES'};
 let language='pl';
 const rendered=new Map();
 export const getLanguage=()=>language;
-export const locale=()=>language==='en'?'en-GB':'pl-PL';
+export const locale=()=>locales[language];
 export function setLanguage(value){language=Object.hasOwn(catalogs,value)?value:'pl';document.documentElement.lang=language;}
 export function t(key,parameters={}){
   const template=Object.hasOwn(catalogs[language],key)?catalogs[language][key]:Object.hasOwn(pl,key)?pl[key]:String(key);

@@ -1,5 +1,6 @@
 """Scrivener UI, text encodings, original names and confirmed Drive writes."""
 import base64
+import hashlib
 import json
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs
@@ -120,6 +121,9 @@ def run_scrivener_checks(browser,url):
         assert cloud.writes==['3 Scena [3].txt'];assert cloud.files['2']['bytes']==saved
         assert base64.b64decode(page.evaluate('sourceFiles[3].base64'))==cloud.files['3']['bytes']
         assert page.evaluate("testState.project.files[testState.project.scrivener.entries[3].fileId].text")=='Nowa scena z chmury 🪶\n'
+        # Downloads establish a source baseline before the next local edit.
+        baseline=page.evaluate('testState["scrivener-source-snapshot:"+testState.project.id].files')
+        assert baseline[files[3]['name']]['hash']==hashlib.sha256(cloud.files['3']['bytes']).hexdigest()
         # A changed local file invalidates an already-approved comparison.
         page.evaluate("sourceFiles[2].base64=btoa('External edit');sourceFiles[2].modifiedTime+=1000")
         page.locator('[data-action="scrivener-menu"]').click();page.locator('#dialog [data-action="scrivener-save"]').click();page.wait_for_selector('input[name="file"]')

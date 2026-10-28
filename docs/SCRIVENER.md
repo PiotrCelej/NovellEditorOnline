@@ -47,6 +47,21 @@ Rodzic może znajdować się przed danym plikiem lub dalej na liście, również
 
 **Utwórz nowy projekt** zachowuje wcześniejszą pracę w historii. Powiązania używają identyfikatorów elementów i oryginalnych ścieżek, np. `Notes/2 Helena [4].rtf`. Zmiana tytułu lub przeniesienie elementu w Atramencie nie zmienia nazwy pliku źródłowego. Katalog materiałów otworzysz przyciskiem z jego nazwą; możesz zmienić jego tytuł i opis.
 
+## Zmiany w źródłach i synchronizacja przy uruchomieniu
+
+Przy uruchomieniu Atrament sprawdza eksport powiązany z bieżącym projektem: lokalny folder albo Google Drive. Tę samą kontrolę uruchomisz ręcznie przez **Scrivener → Synchronizuj ze źródłami Scrivenera…**.
+
+Podczas zapisu i synchronizacji u góry aplikacji wyświetla się pasek postępu z opisem wykonywanej operacji. Jest widoczny także w otwartym oknie Scrivenera. Przy przesyłaniu plików pokazuje liczbę ukończonych plików; podczas sprawdzania źródeł i kończenia operacji jest animowany. Komunikaty o wyniku pojawiają się w górnym obszarze informacyjnym i nie przykrywają pisanego tekstu.
+
+- Dla zmienionych plików pojawia się podgląd różnic, podobny do podglądu zapisu: **−** oznacza bieżący tekst w Atramencie, **+** tekst ze źródła Scrivenera. Zaznacz pliki, które chcesz zaimportować. Zatwierdzenie zastępuje ich treść, również własne edycje w Atramencie; wcześniej powstaje kopia projektu w historii.
+- Nowe pliki otrzymują ten sam formularz wyboru roli, tytułu i rodzica co przy tworzeniu projektu. Można dołączyć je do istniejących rozdziałów i katalogów albo powiązać z innymi nowymi plikami, również dalszymi na liście. **Pomiń** zapamiętuje pominięcie danego źródła. Import rozszerza bieżący projekt, zachowując jego tożsamość, dotychczasowe elementy i powiązania.
+- Anulowanie nie importuje zmian. Niezaznaczone zmiany i nierozpatrzone nowe pliki wrócą przy kolejnym sprawdzeniu. Same edycje w Atramencie nie wywołują propozycji importu, jeśli źródła pozostały bez zmian.
+- Przed zatwierdzeniem aplikacja ponownie odczytuje źródła. Zmiana pliku po wyświetleniu podglądu wymaga ponownego porównania. Import nie zapisuje niczego do eksportu Scrivenera. Brakujące źródła nie usuwają elementów projektu.
+
+Stan porównania jest prywatnym ustawieniem urządzenia, zapamiętywanym po imporcie i zapisie do źródeł. Starszy projekt bez tego stanu porównuje pliki z bieżącą treścią projektu przy pierwszym sprawdzeniu. Pominięte pliki z nowego importu nie są ponownie proponowane. Powiązania nowych plików są uwzględniane w ZIP i zwykłej synchronizacji projektu.
+
+Kontrola wymaga dostępu do wskazanego źródła. Jeśli brakuje uprawnień do folderu, połączenia z kontem Drive lub internetu, Atrament pozostawia projekt dostępny do edycji i informuje o nieudanym sprawdzeniu. Po przywróceniu dostępu użyj synchronizacji w menu Scrivener. W przeglądarce może być konieczne ponowne wskazanie folderu; po przeniesieniu projektu na inne urządzenie służy do tego opcja **Wskaż folder Scrivenera na tym urządzeniu…**.
+
 ## Zapis do tego samego eksportu
 
 **Zapisz**, **Ctrl/Cmd+S** oraz **Zapisz pliki Scrivener** otwierają podgląd zmienionych źródeł dla powiązanego projektu. Najpierw zapisywana jest lokalna kopia pracy. Następnie zaznacz pliki i zatwierdź różnice: **−** to źródło, **+** to treść z Atramentu.

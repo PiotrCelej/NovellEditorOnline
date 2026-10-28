@@ -113,20 +113,33 @@ export function allowedParent(role,parentRole){
 }
 export function importScrivener(files,rows,title){
   if(typeof title!=='string'||!title.trim()||title.trim().length>200)throw new Error(t('title.required'));
+  const project=newProject(title.trim());project.files={};project.activeFile=null;project.nodes=project.nodes.filter(node=>node.type==='root');project.researchFolders=[];
+  const next=appendScrivenerFiles(project,files,rows);
+  if(!next.scrivener.entries.length)throw new Error(t('scrivener.classifyAll'));
+  return next;
+}
+export function appendScrivenerFiles(original,files,rows){
   if(rows.length!==files.length)throw new Error(t('scrivener.classifyAll'));
-  const project=newProject(title.trim());project.files={};project.nodes=project.nodes.filter(node=>node.type==='root');project.researchFolders=[];
-  const root=project.nodes[0].id,ids=rows.map(()=>uid()),included=[],extended=files.some(file=>file.name.includes('/')||file.format==='rtf')||rows.some(row=>!['part','chapter','scene','ignore'].includes(row.role));
+  const project=clone(original),root=project.nodes.find(node=>node.type==='root').id,ids=rows.map(()=>uid()),included=[...(project.scrivener?.entries||[])];
+  const extended=project.scrivener?.version===2||files.some(file=>file.name.includes('/')||file.format==='rtf')||rows.some(row=>!['part','chapter','scene','ignore'].includes(row.role));
+  const existingParents=new Map([...project.nodes,...(project.researchFolders||[]).map(item=>({...item,type:item.kind==='characters'?'characterFolder':'placeFolder'}))].map(item=>[item.id,item]));
+  const names=new Set(included.map(entry=>entry.name.toLocaleLowerCase('pl')));
   for(let index=0;index<files.length;index++){
     const row=rows[index],source=files[index];if(!row||!SCRIVENER_ROLES.includes(row.role))throw new Error(t('scrivener.classifyAll'));
     if(row.role==='ignore')continue;
+    const key=source.name.toLocaleLowerCase('pl');if(names.has(key))throw new Error(t('scrivener.mappingDuplicate'));names.add(key);
     const title=row.title.trim();if(!title||title.length>150)throw new Error(t('title.required'));
     let parent=root;
-    if(row.parent!==''){
+    if(row.parent.startsWith('existing:')){
+      const candidate=existingParents.get(row.parent.slice(9));
+      if(!candidate||!allowedParent(row.role,candidate.type))throw new Error(t('scrivener.parentInvalid'));
+      parent=candidate.id;
+    }else if(row.parent!==''){
       const parentIndex=Number(row.parent);
       if(!Number.isInteger(parentIndex)||parentIndex<0||parentIndex>=rows.length||parentIndex===index||!allowedParent(row.role,rows[parentIndex]?.role))throw new Error(t('scrivener.parentInvalid'));
       parent=ids[parentIndex];
       const seen=new Set([index]);let next=parentIndex;
-      while(rows[next]?.parent!==''){if(seen.has(next))throw new Error(t('scrivener.parentInvalid'));seen.add(next);next=Number(rows[next].parent);if(!Number.isInteger(next)||next<0||next>=rows.length)throw new Error(t('scrivener.parentInvalid'));}
+      while(rows[next]?.parent!==''&&!rows[next]?.parent?.startsWith('existing:')){if(seen.has(next))throw new Error(t('scrivener.parentInvalid'));seen.add(next);next=Number(rows[next].parent);if(!Number.isInteger(next)||next<0||next>=rows.length)throw new Error(t('scrivener.parentInvalid'));}
     }
     let fileId=null;const id=ids[index];
     if(row.role==='character'||row.role==='place'){
@@ -140,9 +153,23 @@ export function importScrivener(files,rows,title){
     }
     included.push({name:source.name,nodeId:id,fileId,role:row.role,...(extended?{format:source.format||'txt'}:{})});
   }
-  if(!included.length)throw new Error(t('scrivener.classifyAll'));
-  project.activeFile=project.nodes.find(node=>node.type==='scene'&&node.fileId)?.fileId||Object.keys(project.files)[0]||null;
-  project.scrivener={version:extended?2:1,entries:included};return validateProject(project);
+  project.activeFile??=project.nodes.find(node=>node.type==='scene'&&node.fileId)?.fileId||Object.keys(project.files)[0]||null;
+  if(extended)for(const entry of included)entry.format??='txt';
+  project.scrivener={version:extended?2:1,entries:included};
+  const drive=project.drive;validateProject(project);project.drive=drive;return project;
+}
+// Baselines describe source bytes, independently of unsaved edits in Atrament.
+export const sourceSnapshot=files=>Object.fromEntries(files.map(file=>[file.name,{hash:file.hash,...(file.id?{id:file.id}:{})}]));
+export function compareSourceChanges(project,files,baseline={}){
+  const entries=new Map((project.scrivener?.entries||[]).map(entry=>[entry.name,entry])),changed=[],added=[];
+  for(const file of files){
+    const entry=entries.get(file.name),previous=baseline[file.name];
+    if(!entry){if(!Object.hasOwn(baseline,file.name))added.push(file);continue;}
+    const text=sourceText(project,entry);if(text===null)continue;
+    if((entry.format||'txt')===file.format&&(previous?.hash===file.hash&&(!previous.id||previous.id===file.id)||text===file.text))continue;
+    changed.push({entry,file,text});
+  }
+  return {changed,added};
 }
 export class ScrivenerFolder{
   constructor(){this.handles=new Map();}

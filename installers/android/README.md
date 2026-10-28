@@ -28,6 +28,8 @@ sh install.sh NUMER_SERYJNY
 
 Aktualizacja używa `adb install -r` i zachowuje dane, jeżeli pakiet podpisano tym samym kluczem. Publiczne odciski użytego certyfikatu są w `CERTIFICATE.txt`. Prywatny klucz nie jest częścią instalatora. Nie odinstalowuj wcześniejszej wersji w celu aktualizacji przed wykonaniem kopii ZIP.
 
+**Pakiet z 28 października 2026:** dostępny lokalnie klucz ma odcisk SHA-1 `5F:F0:BB:69:DD:F0:48:52:7F:98:1F:91:24:F2:5C:CA:3E:8A:93:BB`, inny niż wcześniejsze wydanie (`58:37:48:12:44:81:94:03:DF:3B:8A:E4:CB:B4:72:E5:D1:02:56:9B`). Nowe APK nie zaktualizuje instalacji podpisanej wcześniejszym kluczem. Aby zachować możliwość takiej aktualizacji, trzeba przebudować APK z oryginalnym kluczem. Przed ewentualnym odinstalowaniem wykonaj eksport projektów; odinstalowanie usuwa prywatne dane aplikacji.
+
 ## Pliki projektu i kopie
 
 Program zapisuje stan i historię w prywatnej pamięci aplikacji. Osobne pliki scen, notatek i załączników domyślnie znajdują się w katalogu aplikacji na pamięci urządzenia: `Android/data/pl.atrament.editor/files/Documents/Atrament/Projects/identyfikator/`. Dostęp innych aplikacji do tego miejsca może być ograniczony przez Android. **Odinstalowanie aplikacji usuwa te dane.**
@@ -69,7 +71,7 @@ Ten status wskazuje, że Google nie rozpoznaje aplikacji po nazwie pakietu i cer
    | Pole | Wartość |
    | --- | --- |
    | Package name | `pl.atrament.editor` |
-   | SHA-1 certificate fingerprint | `58:37:48:12:44:81:94:03:DF:3B:8A:E4:CB:B4:72:E5:D1:02:56:9B` |
+   | SHA-1 certificate fingerprint | `5F:F0:BB:69:DD:F0:48:52:7F:98:1F:91:24:F2:5C:CA:3E:8A:93:BB` |
 
    Odcisk pochodzi z wiersza **`Signer #1 certificate SHA-1 digest`** w [CERTIFICATE.txt](CERTIFICATE.txt). Nie używaj wiersza `public key SHA-1 digest`, SHA-256 ani sumy pliku APK z `SHA256SUMS.txt`. Przy innym APK porównaj certyfikat faktycznie zainstalowanej wersji; własny build debug/release lub dystrybucja z Google Play może mieć inny podpis i wymagać osobnego klienta Android.
 3. W tym projekcie włącz **Google Drive API**, skonfiguruj ekran zgody i, jeśli aplikacja jest w trybie testowym, dodaj używane konto w **Audience → Test users**.

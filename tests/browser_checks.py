@@ -18,7 +18,9 @@ from sync_checks import run_sync_checks
 from scrivener_checks import run_scrivener_checks
 from scrivener_mapping_checks import run_scrivener_mapping_checks
 from scrivener_export_checks import run_scrivener_export_checks
+from scrivener_sync_checks import run_scrivener_sync_checks
 from writing_stats_checks import run_writing_stats_checks
+from progress_checks import run_progress_checks
 from playwright.sync_api import sync_playwright
 
 
@@ -251,9 +253,11 @@ def main():
             run_whiteboard_checks(page, context, artifacts)
             run_native_bridge_checks(browser, url, artifacts)
             run_sync_checks(browser, url)
+            run_progress_checks(browser, url, artifacts)
             run_scrivener_checks(browser, url)
             run_scrivener_mapping_checks(browser, url)
             run_scrivener_export_checks(browser, url)
+            run_scrivener_sync_checks(browser, url)
             run_writing_stats_checks(browser, url, artifacts)
             # A long project must scroll inside the sidebar, independently of the scene.
             page.evaluate('''async () => {

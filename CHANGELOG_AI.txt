@@ -1,7 +1,41 @@
 ATRAMENT — OPIS ZMIAN I KONTEKST DLA AGENTA AI
-Aktualizacja: 2026-10-25
+Aktualizacja: 2026-10-28
 Kodowanie: UTF-8
-Wersje: Windows/Linux/Android 1.3.1; Android versionCode=5; cache źródeł PWA atrament-shell-v17.
+Wersje: Windows/Linux/Android 1.3.1; Android versionCode=5; cache źródeł PWA atrament-shell-v20.
+
+2026-10-28 — NIEMIECKI, FRANCUSKI I HISZPAŃSKI
+
+- Oddzielne, pełne słowniki static/locales/de.js, fr.js i es.js (po 462
+  komunikaty), w tym Scrivener, notatki, Drive i dzienny cel pisania.
+- Wybór w ustawieniach: Polski / English / Deutsch / Français / Español.
+  Daty, liczby i licznik słów używają wybranego języka. Słowniki w cache
+  offline; nowa wersja cache źródeł PWA: atrament-shell-v20.
+- Test zgodności wszystkich słowników i parametrów, wykrywanie powtórzeń
+  kluczy oraz testy przeglądarkowe zmiany i zapamiętywania języka offline,
+  tłumaczeń okien i błędów oraz zachowania treści projektu.
+- Walidacja: 4 testy unittest i pełny zestaw tests/browser_checks.py PASS.
+
+2026-10-28 — SYNCHRONIZACJA PROJEKTU ZE ŹRÓDŁAMI SCRIVENERA
+
+- Kontrola powiązanego eksportu przy starcie oraz opcja menu Scrivener:
+  Synchronizuj ze źródłami Scrivenera. Obsługuje lokalne foldery i Drive.
+- Zmienione źródła: wybór plików i różnice (− Atrament, + Scrivener).
+  Nowe źródła: wspólny z importem formularz ról, tytułów i rodziców,
+  z możliwością podpięcia do istniejących elementów bieżącego projektu.
+- Kopia projektu przed importem; ponowny odczyt i sprawdzenie hash/ID/wersji
+  po zatwierdzeniu podglądu. Zachowane ID projektu, elementów i notatek;
+  odnośniki notatek aktualizowane po zmianie treści. Brak zapisu do źródeł.
+- Prywatny stan scrivener-source-snapshot:<projectId> rozróżnia zewnętrzne
+  zmiany od edycji w Atramencie. Aktualizowany także po zapisie źródeł
+  i pobraniu z Drive. Anulowane i niezaznaczone zmiany pozostają oczekujące;
+  pliki oznaczone Pomiń nie są ponownie proponowane.
+- Brak dostępu do źródła nie blokuje edycji projektu. Starsze projekty bez
+  stanu źródeł używają przy pierwszej kontroli porównania z treścią projektu.
+- PL/EN, README i docs/SCRIVENER.md; tests/scrivener_sync_checks.py
+  obejmuje start, ręczne wywołanie, selektywny import, hierarchię, notatki,
+  migrację, Drive, zmiany podczas podglądu i start bez internetu.
+- Pełne testy przeglądarkowe i 4 testy unittest PASS. Dodatkowy test
+  regresji stanu źródeł po pobraniu Scrivenera z Drive PASS.
 
 2026-10-25 — 1.3.1: DZIENNY WYNIK PISANIA I CEL DLA PROJEKTU
 

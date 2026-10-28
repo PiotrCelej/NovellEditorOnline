@@ -1,6 +1,6 @@
 # Atrament — pracownia opowieści
 
-Responsywna aplikacja do pisania powieści i opowiadań. Interfejs jest dostępny po polsku (domyślnie) i angielsku. Treść projektu pozostaje w języku autora. Wspólny edytor nie wymaga zewnętrznych fontów ani bibliotek edytora. Gotowe wersje stand-alone zapisują pliki przez system operacyjny; dotychczasowa wersja przeglądarkowa pozostaje dostępna.
+Responsywna aplikacja do pisania powieści i opowiadań. Interfejs jest dostępny po polsku (domyślnie), angielsku, niemiecku, francusku i hiszpańsku. Treść projektu pozostaje w języku autora. Wspólny edytor nie wymaga zewnętrznych fontów ani bibliotek edytora. Gotowe wersje stand-alone zapisują pliki przez system operacyjny; dotychczasowa wersja przeglądarkowa pozostaje dostępna.
 
 ## Gotowe aplikacje stand-alone
 
@@ -71,7 +71,7 @@ Wejdź na telefonie na adres HTTPS komputera. Dostęp przez sieć może wymagać
 - Bohaterowie mają imię, grupę (główni, drugoplanowi, poboczni), odmiany/synonimy i opis. Miejsca mają nazwę, odmiany/synonimy i opis. Odmiany wpisujesz samodzielnie; aplikacja ich nie zgaduje.
 - Rozpoznawanie obejmuje wyłącznie nazwy i aliasy z kart, ignoruje wielkość liter i uwzględnia polskie litery oraz granice słów. Bohaterowie mają zielone, miejsca żółte tło. Dłuższa nazwa wygrywa, gdy wpisy się pokrywają. Usunięcie karty usuwa jej wyróżnienia, zachowując tekst. Nowe przeglądarki używają CSS Custom Highlight API, starsze mają wariant z elementami `mark`.
 - Przycisk **Podświetlanie wł./wył.** na pasku edytora włącza lub wyłącza jednocześnie kolory bohaterów i miejsc. Ustawienie jest zapamiętywane i odpowiada przełącznikowi w ustawieniach aplikacji.
-- W **Ustawienia → Wygląd edytora** wybierzesz rozmiar tekstu od **8 do 32 px co 2 px** oraz **Język interfejsu: Polski / English**. Preferencje są zapamiętywane na urządzeniu. Zmiana języka nie zmienia nazw elementów projektu, tekstów ani formatowania. Oba języki są dostępne offline.
+- W **Ustawienia → Wygląd edytora** wybierzesz rozmiar tekstu od **8 do 32 px co 2 px** oraz **Język interfejsu: Polski / English / Deutsch / Français / Español**. Preferencje są zapamiętywane na urządzeniu. Zmiana języka nie zmienia nazw elementów projektu, tekstów ani formatowania. Wszystkie pięć języków jest dostępnych offline.
 - Przyciski **− / 100% / +** w prawym dolnym rogu zmieniają powiększenie **samego tekstu sceny** od 50% do 250%, co 10 punktów procentowych. Rozmiary paneli, notatek i narzędzi pozostają stałe. Kliknięcie wartości procentowej przywraca 100%. Podczas pisania działają również **Ctrl/Cmd + plus**, **Ctrl/Cmd + minus** i **Ctrl/Cmd + 0** (także w trybie skupienia). Powiększenie jest zapamiętywane na urządzeniu i służy tylko do wyświetlania: nie zmienia treści plików ani odnośników notatek. Rozmiar z ustawień jest podstawą dla 100%.
 - **Tryb skupienia** (⛶) ukrywa panel boczny i pasek stanu oraz prosi przeglądarkę o pełny ekran z ukrytym interfejsem nawigacji. Pasek narzędzi i nagłówek chowają się nad górną krawędzią; najedź na tę krawędź lub dotknij jej, aby je wysunąć. Po odejściu od narzędzi chowają się ponownie. Narzędzia pozostają dostępne także klawiszem Tab. Przycisk **Zamknij pełny ekran** na wysuniętym pasku narzędzi przywraca standardowy widok aplikacji z panelem bocznym i paskiem stanu. Skupienie można zakończyć również klawiszem Esc. Jeśli przeglądarka nie udostępnia pełnego ekranu albo odmawia przełączenia, skupienie działa w bieżącym oknie i wyświetla stosowny komunikat. Widoczność pasków systemowych ostatecznie zależy od przeglądarki i systemu. Implementacja korzysta ze standardowego [Fullscreen API](https://developer.mozilla.org/en-US/docs/Web/API/Element/requestFullscreen).
 - Przykładowy projekt pozwala od razu wypróbować aplikację. Kliknij kartę projektu → **Nowy projekt**, aby zacząć od pustej sceny.
@@ -125,6 +125,8 @@ W **Scrivener → Importuj pliki Scrivener…** wybierz cały katalog eksportu n
 
 **Zapisz / Ctrl+S** pokazuje różnice i po zatwierdzeniu aktualizuje istniejące źródła w tym samym eksporcie. Nazwy, katalogi oraz rzeczywisty format TXT/RTF pozostają zachowane. Nowe elementy Atramentu nie tworzą plików w eksporcie. Nietknięte RTF pozostają bez zmian; edycja opisów zapisuje tekst i akapity RTF bez odtwarzania stylów czcionek. Praca lokalna jest zachowana również przy braku internetu.
 
+Przy uruchomieniu Atrament sprawdza zmiany w powiązanych źródłach. Zmienione pliki można zaimportować po przejrzeniu różnic, a nowym przypisać role i rodziców, dołączając je do bieżącego projektu. Tę samą kontrolę wywołuje **Scrivener → Synchronizuj ze źródłami Scrivenera…**. Anulowane zmiany pozostają do późniejszego sprawdzenia; przed importem powstaje kopia w historii.
+
 [Pełna instrukcja, formaty, kopie i dostęp do Google Drive](docs/SCRIVENER.md).
 
 ## Pliki tłumaczeń
@@ -134,6 +136,9 @@ Każdy język ma własny moduł o nazwie odpowiadającej kodowi języka:
 ```text
 static/locales/pl.js   # polski — język domyślny
 static/locales/en.js   # angielski
+static/locales/de.js   # niemiecki
+static/locales/fr.js   # francuski
+static/locales/es.js   # hiszpański
 static/i18n.js         # wybór języka, parametry komunikatów i tłumaczenie elementów HTML
 ```
 
@@ -197,6 +202,6 @@ python -m playwright install chromium
 python tests/browser_checks.py
 ```
 
-Skrypt sam uruchamia serwer na wolnym porcie, wybiera zainstalowany Edge albo Chromium i używa osobnego kontekstu testowego. Nie otwiera profilu użytkownika. Testuje formatowanie i Markdown, dopasowania nazw, zapis po odświeżeniu, edycję offline, archiwa, drzewo, import, układ mobilny i protokół synchronizacji z atrapą Drive. Sprawdza również wszystkie opcje rozmiaru tekstu, język angielski i przełączanie języka offline, zachowanie tekstów podczas zmiany języka oraz pełny ekran, ukrywanie i wysuwanie narzędzi i zachowanie po odmowie pełnego ekranu. Testy notatek obejmują powiązania z plikami i zaznaczeniami, Unicode, zakresy przez formatowanie i akapity, edycję i cofanie zmian tekstu, trwałość panelu, jego szerokość, przenoszenie notatek w ZIP, zgodność ze starszymi projektami, zapis offline i przesyłanie notatek przez atrapę Drive. Test jednostkowy sprawdza zgodność kluczy i parametrów słowników. Zrzuty trafiają do ignorowanego `.test-artifacts/`.
+Skrypt sam uruchamia serwer na wolnym porcie, wybiera zainstalowany Edge albo Chromium i używa osobnego kontekstu testowego. Nie otwiera profilu użytkownika. Testuje formatowanie i Markdown, dopasowania nazw, zapis po odświeżeniu, edycję offline, archiwa, drzewo, import, układ mobilny i protokół synchronizacji z atrapą Drive. Sprawdza również wszystkie opcje rozmiaru tekstu, język angielski, niemiecki, francuski i hiszpański, przełączanie i zapamiętywanie języka offline, zachowanie tekstów podczas zmiany języka oraz pełny ekran, ukrywanie i wysuwanie narzędzi i zachowanie po odmowie pełnego ekranu. Testy notatek obejmują powiązania z plikami i zaznaczeniami, Unicode, zakresy przez formatowanie i akapity, edycję i cofanie zmian tekstu, trwałość panelu, jego szerokość, przenoszenie notatek w ZIP, zgodność ze starszymi projektami, zapis offline i przesyłanie notatek przez atrapę Drive. Test jednostkowy sprawdza zgodność kluczy i parametrów wszystkich słowników oraz brak zduplikowanych kluczy. Zrzuty trafiają do ignorowanego `.test-artifacts/`.
 
 Po zmianie plików interfejsu zwiększ wersję `CACHE` w `static/sw.js`. Istniejąca karta kończy pracę na dotychczasowej wersji; aplikacja informuje o gotowej aktualizacji. Zapisz pracę, zamknij wszystkie karty i okna Atramentu, a następnie otwórz aplikację ponownie pod tym samym adresem. Kolejna sesja korzysta z nowego kompletu plików. Serwer produkcyjny powinien zachować nagłówki bezpieczeństwa z `app.py` i serwować `sw.js` bez długiego cache HTTP.

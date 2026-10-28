@@ -69,10 +69,13 @@ export class Drive{
     const revisions=await this.list(`'${quote(folderId)}' in parents and mimeType = 'application/vnd.google-apps.folder' and appProperties has { key='complete' and value='1' }`);
     const parents=new Set(revisions.flatMap(r=>Object.entries(r.appProperties||{}).filter(([key])=>key==='parent'||/^merge\d+$/.test(key)).map(([,value])=>value)).filter(Boolean));return revisions.filter(r=>!parents.has(r.id)).sort((a,b)=>b.createdTime.localeCompare(a.createdTime));
   }
-  async readRevision(rootId,revision){
-    const files=await this.list(`'${quote(revision.id)}' in parents`);
+  async readRevision(rootId,revision,onProgress=()=>{}){
+    onProgress('progress.downloading');
+    const files=(await this.list(`'${quote(revision.id)}' in parents`)).filter(file=>file.appProperties?.path);
     const entries=[];
-    for(const file of files){if(!file.appProperties?.path)continue;entries.push({name:file.appProperties.path,bytes:await this.request(`/files/${encodeURIComponent(file.id)}?alt=media`,{raw:'bytes'})});}
+    onProgress('progress.downloading',0,files.length);
+    for(const file of files){entries.push({name:file.appProperties.path,bytes:await this.request(`/files/${encodeURIComponent(file.id)}?alt=media`,{raw:'bytes'})});onProgress('progress.downloading',entries.length,files.length);}
+    onProgress('progress.finalizing');
     const project=fromEntries(entries);
     project.drive={folderId:rootId,headId:revision.id,savedRevision:project.revision,account:this.user.permissionId};return project;
   }
@@ -83,7 +86,8 @@ export class Drive{
     const body=new Blob([`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n`,JSON.stringify(metadata),`\r\n--${boundary}\r\nContent-Type: ${type}\r\n\r\n`,entry.bytes??entry.text,`\r\n--${boundary}--`]);
     return this.request('/files?uploadType=multipart&fields=id',{method:'POST',headers:{'Content-Type':`multipart/related; boundary=${boundary}`},body},true);
   }
-  async sync(input,{onBinding=async()=>{}}={}){
+  async sync(input,{onBinding=async()=>{},onProgress=()=>{}}={}){
+    onProgress('progress.driveSync');
     const project=clone(input);
     if(project.drive?.account && project.drive.account!==this.user?.permissionId)throw new DriveError(t('drive.wrongAccount'),'account');
     let folderId=project.drive?.folderId;
@@ -91,7 +95,7 @@ export class Drive{
     const heads=await this.heads(folderId);
     const resolving=heads.length>1&&Array.isArray(project.drive.resolveHeads)&&heads.length===project.drive.resolveHeads.length&&heads.every(head=>project.drive.resolveHeads.includes(head.id));
     if(!resolving&&(heads.length>1 || (heads.length===1 && heads[0].id!==project.drive.headId))){
-      if(heads.length===1 && project.revision===project.drive.savedRevision)return {kind:'download',project:await this.readRevision(folderId,heads[0])};
+      if(heads.length===1 && project.revision===project.drive.savedRevision)return {kind:'download',project:await this.readRevision(folderId,heads[0],onProgress)};
       return {kind:'conflict',heads,folderId};
     }
     if(heads.length===0 && project.drive.headId)throw new DriveError(t('drive.missingRevision'),'missing');
@@ -101,7 +105,10 @@ export class Drive{
     if(resolving&&heads.length>29)throw new DriveError(t('drive.tooManyBranches'),'conflict');
     const parents={parent:project.drive.headId||'',...(resolving?Object.fromEntries(heads.filter(head=>head.id!==project.drive.headId).map((head,index)=>['merge'+index,head.id])):{})};
     const revision=await this.folder(new Date().toISOString().replace(/[:.]/g,'-'),folderId,{...parents,complete:'0'});
-    for(const entry of projectEntries(project))await this.uploadEntry(revision.id,entry);
+    const entries=projectEntries(project);let completed=0;
+    onProgress('progress.uploading',0,entries.length);
+    for(const entry of entries){await this.uploadEntry(revision.id,entry);onProgress('progress.uploading',++completed,entries.length);}
+    onProgress('progress.finalizing');
     await this.request(`/files/${revision.id}?fields=id`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({appProperties:{...parents,complete:'1'}})});
     return {kind:'upload',binding:{folderId,headId:revision.id,savedRevision:project.revision,account:this.user.permissionId}};
   }

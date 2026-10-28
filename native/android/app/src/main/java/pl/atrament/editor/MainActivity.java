@@ -115,7 +115,7 @@ public final class MainActivity extends Activity {
             }catch(Exception error){reply(id,null,error);}});
         }
     }
-    private File stateFile(String key)throws IOException{if(!key.equals("project")&&!key.equals("settings")&&!key.matches("scrivener-(binding|drive):[A-Za-z0-9_-]{1,100}"))throw new IOException("Unsupported state key");return new File(getFilesDir(),key.replace(':','-')+".json");}
+    private File stateFile(String key)throws IOException{if(!key.equals("project")&&!key.equals("settings")&&!key.matches("scrivener-(binding|drive|source-snapshot):[A-Za-z0-9_-]{1,100}"))throw new IOException("Unsupported state key");return new File(getFilesDir(),key.replace(':','-')+".json");}
     private Object readJson(File file,Object fallback)throws Exception{if(!file.exists())return fallback;try(InputStream input=new AtomicFile(file).openRead();ByteArrayOutputStream output=new ByteArrayOutputStream()){byte[] buffer=new byte[65536];int count;while((count=input.read(buffer))!=-1)output.write(buffer,0,count);return new JSONTokener(output.toString("UTF-8")).nextValue();}}
     private void writeAtomic(File file,byte[] data)throws IOException{
         File parent=file.getParentFile();if(!parent.isDirectory()&&!parent.mkdirs())throw new IOException("Cannot create directory");

@@ -26,6 +26,10 @@ async function run(window,store,directory,wait){
     await wait(window,"!document.querySelector('#dialog').open");
     const project=await store.getState({key:'project'});assert.equal(project.scrivener.entries.length,3);assert.equal(project.nodes.length,4);assert.equal(Object.keys(project.files).length,1);
     const binding=await store.getState({key:'scrivener-binding:'+project.id});assert.ok(binding);
+    const snapshotKey='scrivener-source-snapshot:'+project.id,snapshot=await store.getState({key:snapshotKey});
+    assert.ok(snapshot?.source);assert.equal(Object.keys(snapshot.files).length,3);
+    assert.deepEqual(await new (require('./native-store.cjs').NativeStore)(store.dataRoot,store.projectsRoot).getState({key:snapshotKey}),snapshot);
+    for(const key of ['scrivener-source-snapshot:../escape','scrivener-source-snapshot:','scrivener-source-snapshot:bad/id','scrivener-source-snapshot:'+ 'a'.repeat(101)])await assert.rejects(store.putState({key,value:snapshot}),/Unsupported state key/);
     await window.webContents.executeJavaScript("const editor=document.querySelector('#editor');editor.textContent='Edycja natywna';editor.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText'}));document.querySelector('[data-action=scrivener-menu]').click();document.querySelector('#dialog [data-action=scrivener-save]').click()");
     await wait(window,"document.querySelector('input[name=file]')!==null");
     await window.webContents.executeJavaScript("document.querySelector('input[name=file]').checked=true;document.querySelector('#dialog form').requestSubmit()");

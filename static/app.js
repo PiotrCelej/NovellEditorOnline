@@ -11,8 +11,10 @@ import {ProjectFolder} from './project-folder.js';
 import {isNative,nativePlatform,nativeRequest} from './native.js';
 import {createScrivener} from './scrivener-ui.js';
 import {createWritingStats,localDay,untilMidnight} from './writing-stats.js';
+import {createOperationProgress} from './operation-progress.js';
 
 const $=selector=>document.querySelector(selector),drive=new Drive(),projectFolder=new ProjectFolder();
+const operationProgress=createOperationProgress([$('#operation-progress'),$('#dialog-operation-progress')]);
 let project,settings={clientId:'',destination:'local',font:'serif',size:20,zoom:100,highlights:true,highContrast:false,sidebarWidth:null,language:'pl',notesOpen:false,notesWidth:300},ui={closed:new Set(['files']),collapsed:new Set(),query:''};
 let saveTimer,toastTimer,writeQueue=Promise.resolve(),persistedRevision=-1,persistedId='',saveFailed=false,syncing=false,locked=false,installPrompt;
 let lastDocumentText='',noteSelection=null,pastePending=false,midnightTimer;
@@ -29,7 +31,7 @@ const field=(label,control,hint='')=>`<label class="field">${label}${control}${h
 const input=(name,value='',extra='')=>`<input name="${name}" value="${esc(value)}" ${extra}>`;
 const empty=text=>`<p class="empty-hint">${text}</p>`;
 const whiteboard=createWhiteboard({getProject:()=>project,change:()=>{ui.closed.delete('whiteboard');change();},persist,backup,showDialog,formShell,field,input,confirmDialog,toast,report});
-const scrivener=createScrivener({getProject:()=>project,getSettings:()=>settings,saveSettings,drive,isSyncing:()=>syncing,persist,replaceProject,change,renderAll,showDialog,formShell,field,input,toast});
+const scrivener=createScrivener({getProject:()=>project,getSettings:()=>settings,saveSettings,drive,isSyncing:()=>syncing,persist,replaceProject,change,renderAll,showDialog,formShell,field,input,toast,operationProgress});
 
 function toast(message){$('#toast').textContent=message;$('#toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').hidden=true,4500);}
 function notice(message='',error=false){$('#notice').textContent=message;$('#notice').classList.toggle('error',error);$('#notice').hidden=!message;if(message)focusMode.reveal();}
@@ -40,6 +42,7 @@ function change(render=true){project.revision++;project.updatedAt=new Date().toI
 async function persist(){
   clearTimeout(saveTimer);
   const snapshot=clone(project);
+  const progress=operationProgress.start('progress.saving');
   const operation=writeQueue.catch(()=>{}).then(async()=>{
     await putState('project',snapshot);
     try{await projectFolder.save(snapshot);return null;}catch(error){return error;}
@@ -49,6 +52,7 @@ async function persist(){
     if(folderError)notice(t('folder.failed',{message:folderError.message}),true);
     return folderError;
   }catch(error){saveFailed=true;recoverJournal();$('#save-status').textContent=t('status.failed');throw new Error(t('storage.failed'));}
+  finally{progress.finish();}
 }
 window.atramentFlush=()=>project&&!locked?persist():Promise.resolve();
 async function saveSettings(){await putState('settings',settings);applySettings();renderSync();}
@@ -58,7 +62,7 @@ function applyContrast(){
   button.setAttribute('aria-pressed',String(enabled));
   button.title=t(enabled?'contrast.disable':'contrast.enable');button.setAttribute('aria-label',button.title);
 }
-function applySettings(){applyContrast();applyTextZoom();editor.element.style.fontFamily={serif:'Georgia, "Times New Roman", serif',sans:'Arial, "Segoe UI", sans-serif',mono:'Consolas, monospace'}[settings.font]||'Georgia,serif';editor.setEntities(project.characters,project.places,settings.highlights);$('#highlight-toggle').setAttribute('aria-pressed',String(settings.highlights));$('#highlight-toggle').title=t(settings.highlights?'highlights.disable':'highlights.enable');$('#highlight-state').textContent=settings.highlights?t('highlights.on'):t('highlights.off');applySidebarWidth();focusMode.updateLabels();notesPanel.render();$('#note-add-button').disabled=!project.files[project.activeFile];$('#paste-button').disabled=pastePending||!project.files[project.activeFile];}
+function applySettings(){applyContrast();applyTextZoom();operationProgress.refresh();editor.element.style.fontFamily={serif:'Georgia, "Times New Roman", serif',sans:'Arial, "Segoe UI", sans-serif',mono:'Consolas, monospace'}[settings.font]||'Georgia,serif';editor.setEntities(project.characters,project.places,settings.highlights);$('#highlight-toggle').setAttribute('aria-pressed',String(settings.highlights));$('#highlight-toggle').title=t(settings.highlights?'highlights.disable':'highlights.enable');$('#highlight-state').textContent=settings.highlights?t('highlights.on'):t('highlights.off');applySidebarWidth();focusMode.updateLabels();notesPanel.render();$('#note-add-button').disabled=!project.files[project.activeFile];$('#paste-button').disabled=pastePending||!project.files[project.activeFile];}
 
 
 function applyTextZoom(){
@@ -262,7 +266,7 @@ function projectDialog(){
   showDialog(t('project.dialog'),formShell(field(t('project.title'),input('title',project.title,'required maxlength="200"'))+field(t('project.kind'),`<select name="kind">${options({'Powieść':t('kind.novel'),'Opowiadanie':t('kind.story'),'Zbiór opowiadań':t('kind.collection')},project.kind)}</select>`)+`<div class="settings-buttons"><button type="button" class="secondary-button" data-action="new-project">${t('project.new')}</button><button type="button" class="secondary-button" data-action="import-project">${t('project.import')}</button><button type="button" class="secondary-button" data-action="export">${t('project.export')}</button></div>`,t('project.save')),async data=>{const title=data.get('title').trim();if(!title)throw new Error(t('title.required'));project.title=title;project.kind=data.get('kind');project.nodes.find(n=>n.type==='root').title=title;change();renderAll();await persist();$('#dialog').close();});
 }
 function settingsDialog(){
-  showDialog(t('settings.title'),`<section class="settings-section"><h3>${t('settings.appearance')}</h3>${field(t('settings.language'),`<select id="setting-language">${options({pl:'Polski',en:'English'},settings.language)}</select>`)}<div class="form-row">${field(t('settings.font'),`<select id="setting-font">${options({serif:t('settings.fontSerif'),sans:t('settings.fontSans'),mono:t('settings.fontMono')},settings.font)}</select>`)}${field(t('settings.size'),`<select id="setting-size">${options(Object.fromEntries(Array.from({length:13},(_,i)=>{const size=8+i*2;return [size,`${size} px`];})),String(settings.size))}</select>`)}</div><label class="checkbox-field"><input type="checkbox" id="setting-highlights" ${settings.highlights?'checked':''}>${t('highlights.setting')}</label></section>
+  showDialog(t('settings.title'),`<section class="settings-section"><h3>${t('settings.appearance')}</h3>${field(t('settings.language'),`<select id="setting-language">${options({pl:'Polski',en:'English',de:'Deutsch',fr:'Français',es:'Español'},settings.language)}</select>`)}<div class="form-row">${field(t('settings.font'),`<select id="setting-font">${options({serif:t('settings.fontSerif'),sans:t('settings.fontSans'),mono:t('settings.fontMono')},settings.font)}</select>`)}${field(t('settings.size'),`<select id="setting-size">${options(Object.fromEntries(Array.from({length:13},(_,i)=>{const size=8+i*2;return [size,`${size} px`];})),String(settings.size))}</select>`)}</div><label class="checkbox-field"><input type="checkbox" id="setting-highlights" ${settings.highlights?'checked':''}>${t('highlights.setting')}</label></section>
   <section class="settings-section"><h3>${t('settings.storage')}</h3>${field(t('settings.destination'),`<select id="setting-destination">${options({local:t('settings.local'),drive:t('settings.drive')},settings.destination)}</select>`)}${field(t('settings.client'),`<input id="setting-client" value="${esc(settings.clientId)}" placeholder="…apps.googleusercontent.com" autocomplete="off">`,t('settings.clientHint'))}<p id="drive-user">${drive.connected?t('drive.connected',{account:esc(drive.user?.emailAddress||drive.user?.displayName||t('drive.account'))}):t('drive.connectHint')}</p><div class="settings-buttons"><button class="primary-button" data-action="connect">${drive.connected?t('drive.change'):t('drive.connect')}</button><button class="secondary-button" data-action="drive-projects" ${drive.connected?'':'disabled'}>${t('drive.open')}</button>${drive.connected?`<button class="secondary-button" data-action="disconnect">${t('drive.disconnect')}</button>`:''}</div><p>${t('settings.syncHint')}</p><p><a class="help-link" href="https://developers.google.com/identity/oauth2/web/guides/get-google-api-clientid" target="_blank" rel="noopener noreferrer">${t('settings.oauthHelp')}</a> · ${t('settings.readme')}</p></section>
   <section class="settings-section"><h3>${t('settings.backup')}</h3><p>${t('settings.backupHint')}</p><div class="settings-buttons"><button class="secondary-button" data-action="export">${t('project.export')}</button><button class="secondary-button" data-action="import-project">${t('project.import')}</button><button class="secondary-button" data-action="backups">${t('settings.history')}</button></div></section><div id="form-error" class="form-error" role="alert"></div>`);
   $('#setting-language').onchange=async event=>{settings.language=event.target.value;setLanguage(settings.language);applyTranslations();$('#notice').textContent=retranslate($('#notice').textContent);$('#toast').textContent=retranslate($('#toast').textContent);renderSidebar();renderDocument({loadText:false});renderSync();$('#save-status').textContent=t(persistedRevision===project.revision?'status.saved':'status.saving',{time:time()});try{await saveSettings();settingsDialog();$('#setting-language').focus();}catch(error){report(error);}};
@@ -294,6 +298,7 @@ async function syncProject({automatic=false,discover=false}={}){
   if(syncing){if(!automatic)toast(t('sync.alreadyBusy'));return;}
   if(automatic&&(document.hidden||$('#dialog').open||composing||syncConflict===project.id||Date.now()<syncRetryAt))return;
   syncing=true;renderSync();
+  const progress=operationProgress.start(settings.destination==='drive'?'progress.driveSync':'progress.saving',1);
   try{
     const folderError=await persist();if(folderError)throw folderError;
     if(settings.destination!=='drive'){if(!automatic)toast(t('saved.local'));return;}
@@ -315,7 +320,7 @@ async function syncProject({automatic=false,discover=false}={}){
         if(!discoveryShown&&!$('#dialog').open){discoveryShown=true;showDriveProjects(remote,true);}return;
       }else if(automatic&&project.revision===0)return;
     }
-    const snapshot=clone(project),result=await drive.sync(snapshot,{onBinding:async binding=>{if(project!==source||drive.session!==session||settings.destination!=='drive')throw new Error(t('project.changedDuringDownload'));project.drive=binding;const error=await persist();if(error)throw error;}});
+    const snapshot=clone(project),result=await drive.sync(snapshot,{onProgress:(key,completed,total)=>progress.update(key,completed,total),onBinding:async binding=>{if(project!==source||drive.session!==session||settings.destination!=='drive')throw new Error(t('project.changedDuringDownload'));project.drive=binding;const error=await persist();if(error)throw error;}});
     if(project!==source||drive.session!==session||settings.destination!=='drive')return;
     syncFailures=0;syncRetryAt=0;
     if(result.kind==='conflict'){syncConflict=project.id;if(!automatic||!$('#dialog').open)conflictDialog(result.folderId,result.heads);return;}
@@ -323,12 +328,17 @@ async function syncProject({automatic=false,discover=false}={}){
       if(project.revision!==snapshot.revision||automatic&&($('#dialog').open||composing)){scheduleSync(5000);return;}
       await replaceProject(result.project,{background:automatic});toast(t('sync.downloaded'));
     }else{project.drive=result.binding;await persist();notice();if(result.kind!=='unchanged'||!automatic)toast(project.revision===snapshot.revision?t('sync.uploaded'):t('sync.moreChanges'));if(project.revision!==snapshot.revision)scheduleSync(5000);}
-  }catch(error){syncFailures++;syncRetryAt=Date.now()+Math.min(300000,10000*2**Math.min(syncFailures-1,5));if(error.code==='auth'||error.code==='account')authRequired=true;report(error);}finally{syncing=false;renderSync();}
+  }catch(error){syncFailures++;syncRetryAt=Date.now()+Math.min(300000,10000*2**Math.min(syncFailures-1,5));if(error.code==='auth'||error.code==='account')authRequired=true;report(error);}finally{progress.finish();syncing=false;renderSync();}
 }
 function conflictDialog(folderId,heads){
   showDialog(t('conflict.title'),`<p class="dialog-description">${t('conflict.hint')}</p>${heads.map(h=>`<div class="backup-row"><span>${esc(h.name)}</span><button class="secondary-button" data-action="conflict-remote" data-folder="${esc(folderId)}" data-head="${esc(h.id)}">${t('conflict.download')}</button></div>`).join('')}<div class="dialog-actions"><button class="secondary-button" data-action="close-dialog">${t('conflict.back')}</button><button class="primary-button" data-action="conflict-copy">${t('conflict.copy')}</button></div>`);
 }
 function showDriveProjects(projects,offerLocal=false){showDialog(t('drive.projects'),`<p class="dialog-description">${t('drive.openHint')}</p>${projects.map(p=>`<div class="backup-row"><span>${esc(p.name)}</span><button class="secondary-button" data-action="drive-open" data-id="${esc(p.id)}">${t('open')}</button></div>`).join('')||empty(t('drive.empty'))}${offerLocal?`<div class="dialog-actions"><button class="secondary-button" data-action="sync-local-project">${t('drive.useLocal')}</button></div>`:''}`);}
+async function readDriveProject(folderId,revision){
+  const progress=operationProgress.start('progress.downloading',1);
+  try{return await drive.readRevision(folderId,revision,(key,completed,total)=>progress.update(key,completed,total));}
+  finally{progress.finish();}
+}
 async function driveProjects(){showDriveProjects(await drive.projects());}
 async function backupsDialog(){const backups=await listBackups();showDialog(t('history.title'),`<p class="dialog-description">${t('history.hint')}</p>${backups.map(b=>`<div class="backup-row"><span>${esc(b.title)}<br><small>${new Date(b.date).toLocaleString(locale())}</small></span><button class="secondary-button" data-action="backup-restore" data-id="${esc(b.id)}">${t('history.restore')}</button></div>`).join('')||empty(t('history.empty'))}`);}
 
@@ -384,8 +394,8 @@ const actions={
   'connect':async el=>{if(syncing)throw new Error(t('sync.alreadyBusy'));el.disabled=true;try{settings.clientId=$('#setting-client').value.trim();await saveSettings();await drive.connect(settings.clientId);settings.destination='drive';settings.driveAccount=drive.user.permissionId;settings.driveScope=drive.scope;authRequired=false;syncConflict=null;discoveryShown=false;syncRetryAt=0;await saveSettings();$('#dialog').close();toast(t('drive.connectedToast'));await syncProject({discover:true});if(drive.persistent===false)notice(t('drive.sessionOnly'));}finally{if(el.isConnected)el.disabled=false;}},
   'disconnect':async()=>{if(syncing)throw new Error(t('sync.alreadyBusy'));authRequired=true;settings.destination='local';settings.driveAccount=null;await saveSettings();await drive.disconnect();renderSync();settingsDialog();},'drive-projects':()=>driveProjects(),
   'sync-local-project':async()=>{$('#dialog').close();await syncProject();},
-  'drive-open':async el=>{const heads=await drive.heads(el.dataset.id);if(!heads.length)throw new Error(t('drive.incomplete'));if(heads.length>1){conflictDialog(el.dataset.id,heads);return;}await replaceProject(await drive.readRevision(el.dataset.id,heads[0]));settings.destination='drive';await saveSettings();toast(t('drive.downloadedToast'));},
-  'conflict-remote':async el=>{if(syncing)throw new Error(t('sync.alreadyBusy'));const heads=await drive.heads(el.dataset.folder),next=await drive.readRevision(el.dataset.folder,{id:el.dataset.head});if(heads.length>1&&heads.some(head=>head.id===el.dataset.head))next.drive.resolveHeads=heads.map(head=>head.id);await replaceProject(next);settings.destination='drive';await saveSettings();toast(t('conflict.downloaded'));scheduleSync(0);},
+  'drive-open':async el=>{const heads=await drive.heads(el.dataset.id);if(!heads.length)throw new Error(t('drive.incomplete'));if(heads.length>1){conflictDialog(el.dataset.id,heads);return;}await replaceProject(await readDriveProject(el.dataset.id,heads[0]));settings.destination='drive';await saveSettings();toast(t('drive.downloadedToast'));},
+  'conflict-remote':async el=>{if(syncing)throw new Error(t('sync.alreadyBusy'));const heads=await drive.heads(el.dataset.folder),next=await readDriveProject(el.dataset.folder,{id:el.dataset.head});if(heads.length>1&&heads.some(head=>head.id===el.dataset.head))next.drive.resolveHeads=heads.map(head=>head.id);await replaceProject(next);settings.destination='drive';await saveSettings();toast(t('conflict.downloaded'));scheduleSync(0);},
   'conflict-copy':async()=>{const next=clone(project);next.id=uid();next.title=next.title.slice(0,180)+t('copy.suffix');next.nodes.find(n=>n.type==='root').title=next.title;next.drive=null;next.revision++;await replaceProject(next);toast(t('conflict.created'));},
   'backups':()=>backupsDialog(),'backup-restore':async el=>{const entry=(await listBackups()).find(b=>b.id===el.dataset.id);if(!entry)throw new Error(t('history.notFound'));const next=validateProject(entry.project);next.id=uid();next.title=next.title.slice(0,180)+t('restore.suffix');next.nodes.find(n=>n.type==='root').title=next.title;await replaceProject(next);toast(t('history.restored'));},
   'install':async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null;$('#install-button').hidden=true;}else toast(t('install.hint'));}
@@ -451,6 +461,7 @@ async function start(){
     project=saved||newProject('Zanim obudzi się miasto',true);project.notes??=[];project.whiteboard??=[];project.researchFolders??=[];project.writingStats??={goal:null,days:{}};
     try{const journal=JSON.parse(localStorage.getItem('atrament-recovery')||'null');if(journal&&journal.id===project.id&&journal.revision>project.revision){const recovered=validateProject(journal);recovered.drive=journal.drive;project=recovered;notice(t('recovery.done'));}}catch{notice(t('recovery.failed'),true);}
     renderAll();refreshWritingDay();await persist();if(saved)await backup(clone(project));
+    try{await scrivener.sync({automatic:true});}catch(error){report(new Error(t('scrivener.checkFailed',{message:error.message})));}
     $('#app').setAttribute('aria-busy','false');
     scheduleSync(0);setInterval(()=>scheduleSync(0),30000);
     let lastBackup=project.revision;

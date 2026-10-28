@@ -1,29 +1,61 @@
 {
   "status": "PASS",
   "version": "1.3.1",
-  "builtAt": "2026-10-25T14:22:47.332477+00:00",
+  "builtAt": "2026-10-28T09:46:07.175907+00:00",
+  "sourceCommit": "ccc7467e22ca5f2d17e707b723044a37cd8a8c97",
+  "sourceChanges": [
+    " M native/android/app/src/main/java/pl/atrament/editor/MainActivity.java",
+    " M native/desktop/native-store.cjs",
+    " M native/desktop/scrivener-smoke.cjs",
+    " M static/app.js",
+    " M static/drive.js",
+    " M static/i18n.js",
+    " M static/locales/en.js",
+    " M static/locales/pl.js",
+    " M static/scrivener-ui.js",
+    " M static/scrivener.js",
+    " M static/style.css",
+    " M static/sw.js",
+    " M templates/index.html",
+    "?? static/locales/de.js",
+    "?? static/locales/es.js",
+    "?? static/locales/fr.js",
+    "?? static/operation-progress.js"
+  ],
   "checks": [
     "Windows ZIP integrity, PE executable, current native host and exact bundled web source match",
     "Windows isolated native smoke test including renderer sandbox, local files, restart and Scrivener menu save",
+    "Scrivener source snapshots persist through native storage; invalid snapshot keys are rejected",
     "Android release build, ZIP integrity, DEX, binary manifest and exact bundled web source match",
-    "Android APK v2/v3 signature verified with the existing signing certificate",
-    "SHA-256 manifests updated for Windows and Android"
+    "Android package identity, version, minimum API 26 and target API 35 verified",
+    "Android APK v2/v3 signature verified with the available local signing certificate",
+    "SHA-256 manifests updated for Windows and Android",
+    "Translation message keys and parameters match across all five languages"
   ],
   "artifacts": {
     "windows": {
       "file": "installers/windows/Atrament-Windows-x64.zip",
-      "bytes": 166931418,
-      "sha256": "b5bd009ce1dc071a81028f736d2a19f50be632063e04ab5a066108dc949dd754"
+      "bytes": 167288039,
+      "sha256": "20ca8186c993e5f830f88465602cea4c0e2549f11a92b747c3d7c441295743bc"
     },
     "android": {
       "file": "installers/android/Atrament-Android-tablet.apk",
-      "bytes": 2333135,
-      "sha256": "e6d653da405fde9a0ca57523bfd861ddd542b653185379e8ee3e957428acacd0"
+      "bytes": 2370315,
+      "sha256": "a0cd133aab7718dfd358d141cc8e67551648241ec22b96d4d4280072548231d5"
     }
   },
   "runtimeTesting": {
     "windows": "native smoke test PASS, isolated profile",
-    "android": "build/signature validation only; no connected tablet"
+    "android": "build/signature validation only; not run on a physical Android device"
   },
-  "googleAccountTesting": "mock Drive REST and OAuth loopback; live account requires user credentials"
+  "windowsSmokeReport": ".test-artifacts/native-29995231/result.json",
+  "androidSigning": {
+    "certificateSha1": "5ff0bb69ddf048527f981f9124f25cca3e8a93bb",
+    "previousBuildCertificateSha1": "5ff0bb69ddf048527f981f9124f25cca3e8a93bb",
+    "compatibleWithPreviousBuild": true,
+    "previousReleaseCertificateSha1": "5837481244819403df3b8ae4cbb472e5d102569b",
+    "compatibleWithPreviousRelease": false,
+    "note": "The available local key differs from the previous release certificate. Updating an installation signed by the previous key requires rebuilding with that original key. Back up projects before any uninstall."
+  },
+  "googleAccountTesting": "OAuth loopback and PKCE tested in the Windows smoke test; live Google account and Drive synchronization not tested in this build"
 }
