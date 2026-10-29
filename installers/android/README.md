@@ -2,6 +2,8 @@
 
 Wersja **1.3.1** dodaje licznik dzienny w górnym menu: **wynik netto/cel (suma słów w scenach)**. Kliknij licznik, aby ustawić cel; puste pole oznacza `N`. Dane są zapisywane z projektem w `projekt.json`.
 
+Aktualny pakiet zawiera stale widoczną ikonę wyjścia z pełnego ekranu obok trzykropkowego menu sceny. Oba przyciski pozostają dostępne po schowaniu narzędzi i przewinięciu tekstu.
+
 Pakiet przebudowany **29 października 2026** mieści nazwę rozdziału, komunikaty, statystyki słów, stan zapisu oraz przyciski zapisu i kontrastu w jednym pasku o wysokości 56 px. Na węższym panelu przyciski pokazują ikony. Komunikaty nie przesuwają tekstu, a pasek postępu pojawia się tylko przy ręcznym zapisie lub synchronizacji. Automatyczne operacje nie wysuwają narzędzi nad tekst w trybie skupienia.
 
 Wymagania: Android 8.0+ (API 26), tablet o szerokości co najmniej 600 dp i aktualny **Android System WebView**. Układ jest przeznaczony dla tabletów w orientacji pionowej i poziomej; sekcja boczna pozostaje dostępna obok tekstu. Telefony nie są celem tej wersji. APK działa na różnych architekturach procesora, bez osobnego Pythona, Node lub serwera. Google Play services i konto Google są potrzebne wyłącznie do synchronizacji Drive.

@@ -1,7 +1,21 @@
 ATRAMENT — OPIS ZMIAN I KONTEKST DLA AGENTA AI
 Aktualizacja: 2026-10-29
 Kodowanie: UTF-8
-Wersje: Windows/Linux/Android 1.3.1; Android versionCode=5; cache źródeł PWA atrament-shell-v23.
+Wersje: Windows/Linux/Android 1.3.1; Android versionCode=5; cache źródeł PWA atrament-shell-v24.
+
+2026-10-29 — STAŁA IKONA WYJŚCIA Z PEŁNEGO EKRANU, WINDOWS I ANDROID
+
+- Ikona wyjścia obok trzykropkowego menu sceny pozostaje widoczna po
+  schowaniu narzędzi i przewinięciu tekstu. Dostępna także klawiaturą.
+- Pakiety Windows i Android przebudowane z aktualnymi zasobami interfejsu.
+  Zgodność wszystkich dołączonych źródeł sprawdzona bajt po bajcie.
+- Windows: test natywnego uruchomienia w izolowanym profilu PASS,
+  w tym sandbox, pliki, ponowny start, Scrivener i OAuth loopback/PKCE.
+- Android: kompilacja release, podpis v2/v3, manifest i wyrównanie PASS.
+  Zachowano certyfikat SHA-1 5ff0bb69... z poprzedniego pakietu z 29.10.
+- Zaktualizowano sumy SHA-256 i installers/BUILD-REPORT.json.
+  Pełny tests/browser_checks.py PASS po zmianie interfejsu.
+- Linux bez przebudowy; Android bez testu na fizycznym urządzeniu.
 
 2026-10-29 — JEDEN WIERSZ NAGŁÓWKA, PAKIETY WINDOWS I ANDROID
 

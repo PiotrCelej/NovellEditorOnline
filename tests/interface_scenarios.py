@@ -121,12 +121,29 @@ def run_interface_checks(page, context, artifacts):
     if page.evaluate('document.fullscreenEnabled'):
         assert page.evaluate('window.fullscreenCalls[0]?.navigationUI') == 'hide'
         page.wait_for_function('()=>document.fullscreenElement===document.documentElement')
+    # Both scene controls stay reachable while tools are hidden and text scrolls.
+    for width in (390, 1440):
+        page.set_viewport_size({'width': width, 'height': 600})
+        page.evaluate("()=>{document.querySelector('#document-scroll').scrollTop=10000;}")
+        assert page.locator('#document-scroll').evaluate('el=>el.scrollTop') > 0
+        assert page.locator('#focus-exit-button').get_attribute('aria-label') == 'Exit fullscreen'
+        assert page.evaluate('''()=>{
+            const exit=document.querySelector('#focus-exit-button');
+            const menu=exit.nextElementSibling;
+            return [exit,menu].every(el=>{
+                const r=el.getBoundingClientRect();
+                return r.top>=0 && r.bottom<=innerHeight && r.left>=0 && r.right<=innerWidth
+                    && el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+            }) && menu.dataset.action==='file-settings';
+        }''')
+    page.set_viewport_size({'width': 1440, 'height': 1000})
+    page.evaluate("()=>{document.querySelector('#document-scroll').scrollTop=0;}")
     page.screenshot(path=str(artifacts / 'focus-hidden.png'))
     page.mouse.move(100, 1)
     page.wait_for_function("()=>document.querySelector('#editor-chrome').getBoundingClientRect().top>=-1")
     assert page.locator('#focus-reveal').get_attribute('aria-expanded') == 'true'
     page.screenshot(path=str(artifacts / 'focus-tools.png'))
-    assert page.locator('#focus-exit-button').inner_text().endswith('Exit fullscreen')
+    assert page.locator('#focus-exit-button').get_attribute('title') == 'Exit fullscreen'
     page.locator('#focus-exit-button').click()
     page.wait_for_function("()=>!document.querySelector('#app').classList.contains('focus-mode') && !document.fullscreenElement")
     assert page.locator('#sidebar').is_visible()
@@ -138,8 +155,11 @@ def run_interface_checks(page, context, artifacts):
     page.locator('#editor').click()
     page.wait_for_function("()=>document.querySelector('#editor-chrome').getBoundingClientRect().bottom<=1")
     # Keyboard access reveals the hidden tools without needing a mouse.
-    page.locator('#focus-exit-button').focus()
+    page.locator('#bold-button').focus()
     page.wait_for_function("()=>document.querySelector('#editor-chrome').getBoundingClientRect().top>=-1")
+    page.locator('#editor').click()
+    page.wait_for_function("()=>document.querySelector('#editor-chrome').getBoundingClientRect().bottom<=1")
+    page.locator('#focus-exit-button').focus()
     page.keyboard.press('Enter')
     page.wait_for_function("()=>!document.querySelector('#app').classList.contains('focus-mode') && !document.fullscreenElement")
 
