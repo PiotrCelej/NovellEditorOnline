@@ -1,4 +1,4 @@
-const CACHE = 'atrament-shell-v22';
+const CACHE = 'atrament-shell-v23';
 const ASSETS = ['/', '/index.html', '/static/style.css', '/static/app.js', '/static/operation-progress.js', '/static/model.js', '/static/editor.js', '/static/writing-stats.js', '/static/storage.js', '/static/archive.js', '/static/drive.js', '/static/i18n.js', '/static/focus.js', '/static/notes.js', '/static/whiteboard.js', '/static/project-folder.js', '/static/native.js', '/static/scrivener.js', '/static/scrivener-format.js', '/static/scrivener-paths.js', '/static/scrivener-drive.js', '/static/scrivener-ui.js', '/static/locales/pl.js', '/static/locales/en.js', '/static/locales/de.js', '/static/locales/fr.js', '/static/locales/es.js', '/manifest.webmanifest', '/static/icon.svg', '/static/icon-192.png', '/static/icon-512.png'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS)));

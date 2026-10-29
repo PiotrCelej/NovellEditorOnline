@@ -2,6 +2,8 @@
 
 Wersja **1.3.1** dodaje licznik dzienny w górnym menu: **wynik netto/cel (suma słów w scenach)**. Kliknij licznik, aby ustawić cel; puste pole oznacza `N`. Dane są zapisywane z projektem w `projekt.json`.
 
+Pakiet przebudowany **29 października 2026** mieści nazwę rozdziału, komunikaty, statystyki słów, stan zapisu oraz przyciski zapisu i kontrastu w jednym pasku o wysokości 56 px. Układ dostosowuje się do szerokości edytora, także po zmianie szerokości panelu bocznego; na węższych panelach przyciski pokazują ikony. Pełne nazwy i stan zapisu są dostępne po najechaniu kursorem.
+
 Wymagania: Windows 10/11 w wersji 64-bitowej. Pakiet zawiera własny silnik Electron/Chromium i Node.js; Python, Node, Chrome i uruchamianie serwera nie są potrzebne. Edycja oraz pliki lokalne działają bez internetu.
 
 ## Instalacja

@@ -1,67 +1,50 @@
 {
   "status": "PASS",
   "version": "1.3.1",
-  "builtAt": "2026-10-28T20:33:39.252988+00:00",
-  "sourceCommit": "18d5880038f9c7af481ed8b4660721e04cede3d5",
+  "buildScope": "windows,android",
+  "builtAt": "2026-10-29T09:00:42.895838+00:00",
+  "sourceCommit": "387c0b48851f5f27a54c84746f431f080f8fd1fb",
   "sourceChanges": [
-    " M CHANGELOG_AI.txt",
-    " M README.md",
-    " M docs/SCRIVENER.md",
-    " M installers/BUILD-REPORT.json",
-    " M installers/android/CERTIFICATE.txt",
-    " M installers/android/README.md",
-    " M installers/android/SHA256SUMS.txt",
-    " M installers/windows/SHA256SUMS.txt",
-    " M static/app.js",
-    " M static/operation-progress.js",
-    " M static/scrivener-ui.js",
-    " M static/style.css",
-    " M static/sw.js",
-    " M templates/index.html",
-    " M tests/progress_checks.py"
+    "static/app.js",
+    "static/style.css",
+    "static/sw.js",
+    "templates/index.html"
   ],
   "checks": [
-    "Android release build SUCCESSFUL; signed APK verified with v2 and v3 schemes",
-    "APK ZIP integrity, DEX, binary manifest and exact match of all current static/templates sources",
-    "Android package pl.atrament.editor, version 1.3.1 (5), minimum API 26 and target API 35 verified",
-    "APK 4-byte alignment verified; private signing key/password excluded",
-    "Signing certificate matches the original release and preceding local APK (583748...)",
-    "Android SHA-256 manifest updated"
+    "Windows ZIP integrity, PE executable, current native host and exact bundled web source match",
+    "Windows isolated native smoke test including renderer sandbox, local files, restart and Scrivener menu save",
+    "Android release build, ZIP integrity, DEX, binary manifest and exact bundled web source match",
+    "Android package identity, version, minimum API 26 and target API 35 verified",
+    "Android APK v2/v3 signature verified with the available local signing certificate",
+    "Android APK 4-byte alignment verified",
+    "SHA-256 manifests updated for Windows and Android",
+    "Four Python unit tests passed",
+    "Compact header: progress and writing statistics browser checks passed; 160 responsive layouts checked in five languages and both contrast modes"
   ],
   "artifacts": {
+    "windows": {
+      "file": "installers/windows/Atrament-Windows-x64.zip",
+      "bytes": 167288692,
+      "sha256": "b1b194a8ab1d5e73bc8db8b9576d2b74502d33f0892473aa67966d1f2d3ccf0d"
+    },
     "android": {
       "file": "installers/android/Atrament-Android-tablet.apk",
-      "bytes": 2370315,
-      "sha256": "9ecbebbdeab10ab8e71c12b2c100b317d105e44c50cf33dde4bbb553d7788f3d"
+      "bytes": 2374411,
+      "sha256": "9c9f46e2db412b4cbb1493090a0423642376e91d85d1604d5605170d0b79617e"
     }
   },
   "runtimeTesting": {
-    "android": "build/signature/assets validation only; not run on a physical Android device"
+    "windows": "native smoke test PASS, isolated profile",
+    "android": "build/signature validation only; not run on a physical Android device"
   },
+  "windowsSmokeReport": ".test-artifacts/native-d2f4a8e6/result.json",
   "androidSigning": {
-    "certificateSha1": "5837481244819403df3b8ae4cbb472e5d102569b",
-    "previousBuildCertificateSha1": "5837481244819403df3b8ae4cbb472e5d102569b",
+    "certificateSha1": "5ff0bb69ddf048527f981f9124f25cca3e8a93bb",
+    "previousBuildCertificateSha1": "5ff0bb69ddf048527f981f9124f25cca3e8a93bb",
     "compatibleWithPreviousBuild": true,
     "previousReleaseCertificateSha1": "5837481244819403df3b8ae4cbb472e5d102569b",
-    "compatibleWithPreviousRelease": true,
-    "note": "Matches the preceding local APK and original release. Installations signed with the historical 5ff0bb... certificate require their original signing key."
+    "compatibleWithPreviousRelease": false,
+    "note": "The available local key differs from the previous release certificate. Updating an installation signed by the previous key requires rebuilding with that original key. Back up projects before any uninstall."
   },
-  "googleAccountTesting": "Live Google account authorization not tested in this Android build",
-  "previousDesktopBuild": {
-    "builtAt": "2026-10-28T19:41:49.436927+00:00",
-    "windowsSmokeReport": ".test-artifacts/native-a0aa1595/result.json",
-    "checks": [
-      "Windows ZIP integrity, PE executable and exact native/web source match",
-      "Windows isolated native smoke test including renderer sandbox, local files, restart and Scrivener menu save"
-    ],
-    "artifacts": {
-      "windows": {
-        "file": "installers/windows/Atrament-Windows-x64.zip",
-        "bytes": 166972272,
-        "sha256": "13d107c582b3c48208dbba89d453fc29e5ea0d74a95028dc4e59fd94230c5ad5"
-      }
-    },
-    "note": "Historical desktop build; desktop packages were not rebuilt or checked against the current sources in this Android-only build."
-  },
-  "buildScope": "android"
+  "googleAccountTesting": "OAuth loopback and PKCE tested in the Windows smoke test; live Google account and Drive synchronization not tested in this build"
 }

@@ -7,11 +7,11 @@ Verified using v4 scheme (APK Signature Scheme v4): false
 Verified for SourceStamp: false
 Number of signers: 1
 Signer #1 certificate DN: CN=Atrament, O=Atrament
-Signer #1 certificate SHA-256 digest: a83127f0c7908e5364acdeb92d795a6d57356377bf337fd327621ddb207b9873
-Signer #1 certificate SHA-1 digest: 5837481244819403df3b8ae4cbb472e5d102569b
-Signer #1 certificate MD5 digest: e4e089252010254fefa6f3e6c79c1325
+Signer #1 certificate SHA-256 digest: 8df13fddf5757cec406193ca457874ab1cc524b27a5cd6451b329646b111115c
+Signer #1 certificate SHA-1 digest: 5ff0bb69ddf048527f981f9124f25cca3e8a93bb
+Signer #1 certificate MD5 digest: c1f309347fba6ef67a9ec192020ed349
 Signer #1 key algorithm: RSA
 Signer #1 key size (bits): 3072
-Signer #1 public key SHA-256 digest: f8565f0230f78998369ae9b973c814cce8c809269895894500789d46746d9637
-Signer #1 public key SHA-1 digest: a29725a3a66713f733b608ac1adfd06c5efd4aa6
-Signer #1 public key MD5 digest: abe2b2b294c202cd123b76f73085e0c1
+Signer #1 public key SHA-256 digest: fb81e9953f19e41ca9db3d388ae1098df36115face73454aae28d15cc0a2201a
+Signer #1 public key SHA-1 digest: c1a45abd5de0b837b0b50a75fae8ac69ea254829
+Signer #1 public key MD5 digest: fc22fb3db98b1ebaeead2518ffe0da19

@@ -160,6 +160,7 @@ function renderDocument({loadText=true}={}){
   const file=project.files[project.activeFile],node=currentNode(),parents=[];let parent=node;
   while(parent){parents.unshift(parent);parent=project.nodes.find(n=>n.id===parent.parent);}
   $('#breadcrumb').innerHTML=parents.length?parents.filter(n=>n.type!=='root').slice(-2).map(n=>`<span>${esc(n.title)}</span>`).join(` <span aria-hidden="true">/</span> `):`${t('section.files')} / ${t('manuscript')}`;
+  $('#breadcrumb').title=$('#breadcrumb').textContent;
   $('#document-title').textContent=file?.title||t('scene.emptyTitle');
   const scenes=project.nodes.filter(n=>n.type==='scene');const index=node?scenes.findIndex(n=>n.id===node.id):-1;
   $('#scene-label').textContent=index>=0?t('scene.label',{number:String(index+1).padStart(2,'0')}):t('scene.manuscript');
@@ -190,6 +191,7 @@ function writingGoalDialog(){
 }
 function renderSync(){
   const enabled=settings.destination==='drive';$('#sync-status').textContent=syncing?t('sync.busy'):!enabled?t('sync.local'):!navigator.onLine?t('sync.offline'):syncConflict===project.id?t('sync.conflict'):!drive.connected?t('sync.connect'):project.drive?.savedRevision===project.revision?t('sync.done'):t('sync.pending');
+  $('#sync-status').title=$('#sync-status').textContent;
   $('#network-badge').innerHTML=`<i></i> ${navigator.onLine?t('network.local'):t('network.offline')}`;
 }
 function renderAll(){renderSidebar();renderDocument();renderSync();}

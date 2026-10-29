@@ -1,7 +1,28 @@
 ATRAMENT — OPIS ZMIAN I KONTEKST DLA AGENTA AI
-Aktualizacja: 2026-10-28
+Aktualizacja: 2026-10-29
 Kodowanie: UTF-8
-Wersje: Windows/Linux/Android 1.3.1; Android versionCode=5; cache źródeł PWA atrament-shell-v22.
+Wersje: Windows/Linux/Android 1.3.1; Android versionCode=5; cache źródeł PWA atrament-shell-v23.
+
+2026-10-29 — JEDEN WIERSZ NAGŁÓWKA, PAKIETY WINDOWS I ANDROID
+
+- Nazwa rozdziału, ramka komunikatów, licznik słów, stan zapisu, Zapisz
+  i Kontrast mieszczą się w jednym nagłówku o wysokości 56 px.
+- Układ zależy od szerokości edytora, również po zmianie panelu bocznego.
+  Na węższych panelach przyciski pokazują ikony; długie nazwy mają
+  wielokropek i podpowiedzi. Przycisk zapisu ma dostępną nazwę i podpowiedź.
+- Ramka komunikatów ma stałe 36 px; cache PWA v23 odświeża interfejs.
+- Walidacja: tests/progress_checks.py, tests/writing_stats_checks.py,
+  160 wariantów geometrii nagłówka (5 języków, kontrast, różne szerokości
+  panelu bocznego, ekrany 320–1920 px) oraz 4 testy unittest PASS.
+- Windows i Android przebudowane; Windows uruchomiony w izolowanym
+  profilu z natywnym testem plików, ponownego startu, Scrivenera i OAuth.
+  APK: podpis v2/v3, manifest, wyrównanie i zasoby sprawdzone.
+  Sumy SHA-256 i installers/BUILD-REPORT.json zaktualizowane.
+- Android podpisany dostępnym kluczem SHA-1 5ff0bb69... zgodnym z lokalnym
+  pakietem z 29 października, różnym od wydania z 28 października
+  (58374812...). Instrukcja Androida opisuje zgodność aktualizacji.
+- Linux nie był przebudowywany. Nie testowano fizycznego tabletu
+  ani rzeczywistego konta Google. Paczki binarne pozostają ignorowane w Git.
 
 2026-10-28 — STAŁA RAMKA KOMUNIKATÓW I CICHE OPERACJE AUTOMATYCZNE
 

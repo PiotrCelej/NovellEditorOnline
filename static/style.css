@@ -109,17 +109,34 @@ dialog{border:1px solid #dfe3d6;border-radius:12px;padding:0;width:min(560px,cal
 
 .scrivener-source-preview{white-space:pre-wrap;max-height:220px;overflow:auto;max-width:420px;font:13px/1.5 monospace}.scrivener-drive-folders{max-height:42vh;overflow:auto}.research-folder{padding-left:10px;margin:4px 0}.research-folder>summary{cursor:pointer}.research-folder>summary button{font-size:max(var(--ui-min-font-size,0px),12px);text-align:left}
 
-/* Reserve a fixed feedback slot between the scene name and writing counts. */
-.workspace-header{height:auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto;padding-top:12px;padding-bottom:12px;gap:8px 12px}
-.header-actions{grid-column:1/-1;justify-self:end;flex-wrap:wrap;gap:8px 12px;min-width:0;max-width:100%}
-.header-actions .sync-status{width:140px;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.writing-progress{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap;max-width:100%;min-height:34px;padding:6px 8px;border:1px solid var(--line);border-radius:5px;font-size:12px;font-variant-numeric:tabular-nums;text-align:left;overflow-wrap:anywhere}
+/* Keep all header controls on one row, adapting to the editor pane width. */
+.editor-chrome{container-type:inline-size}
+.workspace-header{height:56px;min-height:56px;display:grid;grid-template-columns:minmax(0,1fr) minmax(48px,1.4fr) auto auto;padding:8px 16px;gap:8px}
+.header-actions{justify-self:end;flex-wrap:nowrap;gap:8px;min-width:0;max-width:100%}
+.header-actions .sync-status{display:block;width:clamp(48px,12cqw,120px);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+.header-actions :is(.primary-button,.contrast-toggle){flex-shrink:0;min-height:34px;padding:7px 9px;white-space:nowrap}
+.writing-progress{display:block;max-width:26cqw;min-width:0;min-height:34px;padding:6px;border:1px solid var(--line);border-radius:5px;font-size:12px;font-variant-numeric:tabular-nums;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .writing-progress:hover{background:var(--surface)}
 #writing-total{color:var(--muted)}
-@media(max-width:760px){.workspace-header{padding-top:8px;padding-bottom:8px;gap:6px}.header-actions{gap:6px 8px}.writing-progress{gap:3px;padding:4px;font-size:max(var(--ui-min-font-size,0px),11px)}}
+@container(max-width:680px){
+  .workspace-header{padding-left:8px;padding-right:8px;gap:6px}
+  .header-actions{gap:6px}
+  .header-actions .primary-button kbd,.contrast-toggle [data-i18n="contrast.label"]{display:none}
+  .header-actions .contrast-toggle{width:34px;justify-content:center}
+  .writing-progress{padding:4px;font-size:max(var(--ui-min-font-size,0px),11px)}
+}
+@container(max-width:480px){
+  .workspace-header{grid-template-columns:minmax(0,1fr) minmax(32px,1.2fr) auto auto;padding-left:6px;padding-right:6px;gap:4px}
+  .breadcrumb{gap:3px}
+  .breadcrumb .menu-button{width:26px}
+  .header-actions{gap:4px}
+  .header-actions .sync-status{width:44px}
+  .header-actions .primary-button [data-i18n="save"]{display:none}
+  .header-actions :is(.primary-button,.contrast-toggle){width:30px;padding:6px;justify-content:center}
+}
 
 /* Messages share this bounded frame; appearing/disappearing never resizes chrome. */
-.system-feedback{display:grid;grid-template-rows:minmax(0,1fr);min-width:0;height:48px;overflow:hidden;border:1px solid var(--line);border-radius:5px;background:var(--paper)}
+.system-feedback{display:grid;grid-template-rows:minmax(0,1fr);min-width:0;height:36px;overflow:hidden;border:1px solid var(--line);border-radius:5px;background:var(--paper)}
 .system-feedback>div{grid-area:1/1;min-width:0;min-height:0;max-height:100%;margin:0;border:0;border-radius:4px;font-size:12px;line-height:1.4;padding:5px 7px;overflow:auto;overflow-wrap:anywhere}
 .system-feedback .notice:not([hidden])~.toast,.system-feedback .operation-progress:not([hidden])~.toast{display:none}
 .system-feedback .notice:not([hidden])~.operation-progress .operation-description{visibility:hidden}
