@@ -118,19 +118,29 @@ export function importScrivener(files,rows,title){
   if(!next.scrivener.entries.length)throw new Error(t('scrivener.classifyAll'));
   return next;
 }
-export function appendScrivenerFiles(original,files,rows){
+export function appendScrivenerFiles(original,files,rows,{remap=false}={}){
   if(rows.length!==files.length)throw new Error(t('scrivener.classifyAll'));
-  const project=clone(original),root=project.nodes.find(node=>node.type==='root').id,ids=rows.map(()=>uid()),included=[...(project.scrivener?.entries||[])];
-  const extended=project.scrivener?.version===2||files.some(file=>file.name.includes('/')||file.format==='rtf')||rows.some(row=>!['part','chapter','scene','ignore'].includes(row.role));
+  rows=rows.map(row=>({...row,role:row.role||'other',parent:row.parent||''}));
+  const previous=new Map(remap?(original.scrivener?.entries||[]).filter(entry=>files.some(file=>file.name===entry.name)).map(entry=>[entry.name,entry]):[]);
+  const project=clone(original),root=project.nodes.find(node=>node.type==='root').id,ids=files.map(file=>previous.get(file.name)?.nodeId||uid());
+  if(remap){
+    const removedIds=new Set([...previous.values()].map(entry=>entry.nodeId));
+    for(const key of ['nodes','characters','places','researchFolders','whiteboard'])project[key]=project[key].filter(item=>!removedIds.has(item.id));
+  }
+  const included=(project.scrivener?.entries||[]).filter(entry=>!previous.has(entry.name));
+  const extended=true;
+  let otherFolderId=project.scrivener?.otherFolderId;
+  if(rows.some(row=>row.role==='other')&&!project.nodes.some(node=>node.id===otherFolderId)){
+    otherFolderId=uid();project.nodes.push({id:otherFolderId,parent:root,type:'folder',title:t('scrivener.other')});
+  }
   const existingParents=new Map([...project.nodes,...(project.researchFolders||[]).map(item=>({...item,type:item.kind==='characters'?'characterFolder':'placeFolder'}))].map(item=>[item.id,item]));
   const names=new Set(included.map(entry=>entry.name.toLocaleLowerCase('pl')));
   for(let index=0;index<files.length;index++){
     const row=rows[index],source=files[index];if(!row||!SCRIVENER_ROLES.includes(row.role))throw new Error(t('scrivener.classifyAll'));
-    if(row.role==='ignore')continue;
     const key=source.name.toLocaleLowerCase('pl');if(names.has(key))throw new Error(t('scrivener.mappingDuplicate'));names.add(key);
     const title=row.title.trim();if(!title||title.length>150)throw new Error(t('title.required'));
-    let parent=root;
-    if(row.parent.startsWith('existing:')){
+    let parent=row.role==='other'?otherFolderId:root;
+    if(row.role==='other'){}else if(row.parent.startsWith('existing:')){
       const candidate=existingParents.get(row.parent.slice(9));
       if(!candidate||!allowedParent(row.role,candidate.type))throw new Error(t('scrivener.parentInvalid'));
       parent=candidate.id;
@@ -141,22 +151,45 @@ export function appendScrivenerFiles(original,files,rows){
       const seen=new Set([index]);let next=parentIndex;
       while(rows[next]?.parent!==''&&!rows[next]?.parent?.startsWith('existing:')){if(seen.has(next))throw new Error(t('scrivener.parentInvalid'));seen.add(next);next=Number(rows[next].parent);if(!Number.isInteger(next)||next<0||next>=rows.length)throw new Error(t('scrivener.parentInvalid'));}
     }
-    let fileId=null;const id=ids[index];
+    let fileId=null;const id=ids[index],old=previous.get(source.name),text=old?sourceText(original,old)??source.text:source.text;
     if(row.role==='character'||row.role==='place'){
-      const card={id,name:title,aliases:[],description:source.text,...(parent!==root?{folderId:parent}:{})};
-      if(row.role==='character'){card.group='secondary';project.characters.push(card);}else project.places.push(card);
-    }else if(row.role==='note')project.whiteboard.push({id,kind:'note',title,name:uniqueWhiteboardName(project.whiteboard,title+'.txt'),text:source.text});
-    else if(row.role==='characterFolder'||row.role==='placeFolder')project.researchFolders.push({id,title,kind:row.role==='characterFolder'?'characters':'places',parent:parent===root?null:parent,description:source.text});
+      const before=[...original.characters,...original.places].find(item=>old&&item.id===old.nodeId);
+      const card={id,aliases:[],...before,name:title,description:text};delete card.folderId;
+      if(parent!==root)card.folderId=parent;
+      if(row.role==='character'){card.group??='secondary';project.characters.push(card);}else project.places.push(card);
+    }else if(row.role==='note'){
+      const before=original.whiteboard.find(item=>old&&item.id===old.nodeId);
+      project.whiteboard.push({...before,id,kind:'note',title,name:before?.name||uniqueWhiteboardName([...project.whiteboard,...original.whiteboard],title+'.txt'),text});
+    }else if(row.role==='characterFolder'||row.role==='placeFolder')project.researchFolders.push({...original.researchFolders?.find(item=>old&&item.id===old.nodeId),id,title,kind:row.role==='characterFolder'?'characters':'places',parent:parent===root?null:parent,description:text});
     else{
-      if(row.role==='scene'||source.text.length){fileId=uid();project.files[fileId]={id:fileId,name:uniqueFilename(project,title),title,text:source.format==='rtf'?markdownLiteral(source.text):source.text};}
-      project.nodes.push({id,parent,type:row.role,title,...(fileId?{fileId}:{})});
+      const before=old&&original.files[old.fileId];
+      fileId=old?.fileId||uid();project.files[fileId]={...before,id:fileId,name:before?.name||uniqueFilename(project,title),title,text:before?.text??(source.format==='rtf'?markdownLiteral(text):text)};
+      project.nodes.push({...original.nodes.find(item=>old&&item.id===old.nodeId),id,parent,type:row.role==='other'?'scene':row.role,title,fileId});
     }
     included.push({name:source.name,nodeId:id,fileId,role:row.role,...(extended?{format:source.format||'txt'}:{})});
   }
+  if(remap){
+    const keptFiles=new Set(included.map(entry=>entry.fileId));
+    for(const entry of previous.values())if(!keptFiles.has(entry.fileId))delete project.files[entry.fileId];
+    // Children outside the dialog retain the closest compatible ancestor if a container changes role.
+    const affected=new Set([...previous.values()].map(entry=>entry.nodeId)),nodes=new Map(project.nodes.map(node=>[node.id,node])),oldNodes=new Map(original.nodes.map(node=>[node.id,node]));
+    for(const node of project.nodes)if(affected.has(node.parent)){
+      while(node.parent!==root&&(!nodes.has(node.parent)||!allowedParent(node.type,nodes.get(node.parent).type)||included.some(entry=>entry.nodeId===node.parent&&entry.role==='other'))&&node.parent!==otherFolderId)node.parent=oldNodes.get(node.parent)?.parent||root;
+    }
+    const folders=new Map(project.researchFolders.map(item=>[item.id,item])),oldFolders=new Map(original.researchFolders.map(item=>[item.id,item]));
+    const parentFor=(parent,kind)=>{while(parent&&folders.get(parent)?.kind!==kind)parent=oldFolders.get(parent)?.parent||null;return parent;};
+    for(const folder of project.researchFolders)if(affected.has(folder.parent))folder.parent=parentFor(folder.parent,folder.kind);
+    for(const kind of ['characters','places'])for(const card of project[kind])if(affected.has(card.folderId)){const parent=parentFor(card.folderId,kind);if(parent)card.folderId=parent;else delete card.folderId;}
+    project.notes=project.notes.filter(note=>project.files[note.fileId]);
+    for(const key of ['nodes','characters','places','researchFolders','whiteboard']){
+      const order=new Map(original[key].map((item,index)=>[item.id,index]));project[key].sort((a,b)=>(order.get(a.id)??Infinity)-(order.get(b.id)??Infinity));
+    }
+    const order=new Map(original.scrivener.entries.map((entry,index)=>[entry.name,index]));included.sort((a,b)=>(order.get(a.name)??Infinity)-(order.get(b.name)??Infinity));
+  }
   project.activeFile??=project.nodes.find(node=>node.type==='scene'&&node.fileId)?.fileId||Object.keys(project.files)[0]||null;
   if(extended)for(const entry of included)entry.format??='txt';
-  project.scrivener={version:extended?2:1,entries:included};
-  const drive=project.drive;validateProject(project);project.drive=drive;return project;
+  project.scrivener={version:2,...(otherFolderId?{otherFolderId}:{}),entries:included};
+  return validateProject(project);
 }
 // Baselines describe source bytes, independently of unsaved edits in Atrament.
 export const sourceSnapshot=files=>Object.fromEntries(files.map(file=>[file.name,{hash:file.hash,...(file.id?{id:file.id}:{})}]));
@@ -187,13 +220,28 @@ export class ScrivenerFolder{
     if(isNative){const result=await nativeRequest('scrivenerRead',{bindingId:id});return {...result,files:await decodeFiles(result.files)};}
     const handle=await this.handle(id),files=[];let total=0;const directories=[];
     for await(const [name,entry] of handle.entries())if(entry.kind==='directory'&&['Draft','Notes'].includes(name))directories.push([name+'/',entry]);
-    if(!directories.length)directories.push(['',handle]);
+    directories.unshift(['',handle]);
     for(const [prefix,directory] of directories)for await(const [name,entry] of directory.entries()){
       const path=prefix+name;if(entry.kind!=='file'||!validScrivenerPath(path))continue;
       const file=await entry.getFile();total+=file.size;if(file.size>10*1024*1024||files.length>=2000||total>100*1024*1024)throw new Error(t('scrivener.limits'));
       files.push({name:path,modifiedTime:file.lastModified,base64:bytesToBase64(new Uint8Array(await file.arrayBuffer()))});
     }
-    return {bindingId:id,label:handle.name,files:await decodeFiles(files)};
+    let metadata=null;
+    try{const file=await (await (await handle.getDirectoryHandle('Notes')).getFileHandle('atrament.json')).getFile();if(file.size>100*1024*1024)throw new Error(t('scrivener.limits'));metadata=await file.text();}catch(error){if(error.name!=='NotFoundError')throw error;}
+    return {bindingId:id,label:handle.name,files:await decodeFiles(files),metadata};
+  }
+  async writeMetadata(id,project){
+    const metadata=JSON.stringify({version:1,project});
+    if(isNative)return nativeRequest('scrivenerMetadata',{bindingId:id,metadata});
+    const root=await this.handle(id),notes=await root.getDirectoryHandle('Notes',{create:true}),file=await notes.getFileHandle('atrament.json',{create:true}),stream=await file.createWritable();
+    try{await stream.write(metadata);await stream.close();}catch(error){try{await stream.abort();}catch{}throw error;}
+  }
+  async create(id,name){
+    if(!validScrivenerPath(name)||!name.includes('/')||!name.endsWith('.txt'))throw new Error(t('scrivener.invalid'));
+    if(isNative)return nativeRequest('scrivenerCreate',{bindingId:id,name});
+    const root=await this.handle(id),parts=name.split('/'),directory=await root.getDirectoryHandle(parts[0],{create:true});
+    try{await directory.getFileHandle(parts[1]);throw new Error(t('scrivener.mappingDuplicate'));}catch(error){if(error.name!=='NotFoundError')throw error;}
+    await directory.getFileHandle(parts[1],{create:true});
   }
   async write(id,operations){
     if(isNative){const result=await nativeRequest('scrivenerWrite',{bindingId:id,operations});if(result.error)throw new Error(t('scrivener.partial',{count:result.written.length,message:result.error}));return result;}
@@ -217,14 +265,3 @@ export function lineDiff(before,after){
   for(const text of a.slice(a.length-end))result.push({kind:'same',text});return result;
 }
 export function diffHTML(before,after){return `<pre class="scrivener-diff">${lineDiff(before,after).map(line=>`<span class="diff-${line.kind}">${line.kind==='add'?'+':line.kind==='remove'?'−':' '} ${esc(line.text)}\n</span>`).join('')}</pre>`;}
-export function compareFiles(project,localFiles,remoteFiles){
-  const local=new Map(localFiles.map(file=>[file.name,file])),remote=new Map();for(const file of remoteFiles){const list=remote.get(file.name)||[];list.push(file);remote.set(file.name,list);}
-  return (project.scrivener?.entries||[]).map(entry=>{
-    const a=local.get(entry.name),matches=remote.get(entry.name)||[],b=matches[0],working=sourceText(project,entry);
-    const blocked=!a?'missingLocal':matches.length>1?'duplicate':!b?'missingRemote':working===null?'deleted':working!==a.text?'saveFirst':null;
-    if(blocked)return {entry,local:a,remote:b,blocked};
-    if(a.text===b.text)return {entry,local:a,remote:b,equal:true};
-    const left=a.modifiedTime,right=b.modifiedTime,direction=Number.isFinite(left)&&Number.isFinite(right)&&left!==right?(left>right?'upload':'download'):'';
-    return {entry,local:a,remote:b,direction};
-  });
-}

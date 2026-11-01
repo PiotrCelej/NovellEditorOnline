@@ -10,7 +10,8 @@ export function untilMidnight(now=new Date()){
   return next-now;
 }
 export function sceneFileIds(project){
-  return new Set(project.nodes.filter(node=>node.type==='scene'&&project.files[node.fileId]).map(node=>node.fileId));
+  const other=new Set((project.scrivener?.entries||[]).filter(entry=>entry.role==='other').map(entry=>entry.fileId));
+  return new Set(project.nodes.filter(node=>node.type==='scene'&&project.files[node.fileId]&&!other.has(node.fileId)).map(node=>node.fileId));
 }
 // Count displayed text: inline formatting joins fragments, paragraphs and BR separate words.
 export function sceneWordCount(markdown){

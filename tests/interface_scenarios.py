@@ -2,9 +2,6 @@
 
 
 def run_interface_checks(page, context, artifacts):
-    # Avoid accessing Google while opening the settings panel in these tests.
-    context.route('https://accounts.google.com/gsi/client',
-                  lambda route: route.fulfill(status=200, content_type='application/javascript', body='/* test stub */'))
     original_text = page.locator('#editor').inner_text()
     original_html = page.locator('#editor').inner_html()
     original_project = page.evaluate("async()=> (await (await import('/static/storage.js')).getState('project'))")

@@ -2,7 +2,7 @@ import {uid,escapeHTML as esc,uniqueWhiteboardName,bytesToBase64,base64ToBytes,p
 import {createZip,download} from './archive.js';
 import {t,locale} from './i18n.js';
 
-export function createWhiteboard({getProject,change,persist,backup,showDialog,formShell,field,input,confirmDialog,toast,report}){
+export function createWhiteboard({getProject,readSource=async()=>{},change,persist,backup,showDialog,formShell,field,input,confirmDialog,toast,report}){
   const find=id=>getProject().whiteboard.find(item=>item.id===id);
   const size=item=>item.kind==='note'?new TextEncoder().encode(item.text).length:item.data.length/4*3-(item.data.endsWith('==')?2:item.data.endsWith('=')?1:0);
   const sizeLabel=item=>`${(size(item)/1024).toLocaleString(locale(),{maximumFractionDigits:1})} KB`;
@@ -10,7 +10,7 @@ export function createWhiteboard({getProject,change,persist,backup,showDialog,fo
   function render(matches){
     const items=getProject().whiteboard.filter(item=>matches(`${item.title} ${item.name} ${item.kind==='note'?item.text:''}`));
     return `<p class="whiteboard-hint">${t('whiteboard.hint')}</p>`+items.map(item=>`<div class="file-row whiteboard-row"><span class="tree-icon" aria-hidden="true">${item.kind==='note'?'▤':'↗'}</span><button class="row-label" data-action="whiteboard-open" data-id="${item.id}" title="${esc(item.name)}">${esc(item.kind==='note'?item.title:item.name)}</button><button class="row-more" data-action="whiteboard-download" data-id="${item.id}" aria-label="${esc(t('whiteboard.download',{name:item.name}))}">↓</button></div>`).join('')+
-      `<div class="whiteboard-actions"><button class="section-action" data-action="whiteboard-attach">${t('whiteboard.attach')}</button><button class="section-action" data-action="folder-choose">${t('folder.choose')}</button></div>`;
+      `<div class="whiteboard-actions"><button class="section-action" data-action="whiteboard-attach">${t('whiteboard.attach')}</button></div>`;
   }
   async function commit(project,items){
     if(getProject()!==project)throw new Error(t('whiteboard.projectChanged'));
@@ -20,7 +20,8 @@ export function createWhiteboard({getProject,change,persist,backup,showDialog,fo
     const item=find(id);if(!item)return;
     download(new Blob([item.kind==='note'?item.text:base64ToBytes(item.data)],{type:item.kind==='note'?'text/plain;charset=utf-8':'application/octet-stream'}),item.name);
   }
-  function open(id){
+  async function open(id){
+    if(id)await readSource(id);
     const project=getProject(),item=find(id);
     if(item?.kind==='attachment'){
       showDialog(item.name,`<p class="dialog-description">${t('whiteboard.attachment')} · ${sizeLabel(item)}</p><p>${t('whiteboard.attachmentHint')}</p><div class="dialog-actions"><button class="danger-button" data-action="whiteboard-delete" data-id="${item.id}">${t('remove')}</button><button class="primary-button" data-action="whiteboard-download" data-id="${item.id}">${t('download.label')}</button></div>`);return;

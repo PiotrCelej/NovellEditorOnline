@@ -38,10 +38,10 @@ class AppHandler(SimpleHTTPRequestHandler):
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.send_header('Referrer-Policy', 'strict-origin-when-cross-origin')
         self.send_header('Content-Security-Policy',
-                         "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; "
-                         "style-src 'self' https://accounts.google.com; img-src 'self' data:; "
-                         "connect-src 'self' https://www.googleapis.com https://accounts.google.com; "
-                         "frame-src https://accounts.google.com; object-src 'none'; base-uri 'self'; "
+                         "default-src 'self'; script-src 'self'; "
+                         "style-src 'self'; img-src 'self' data:; "
+                         "connect-src 'self'; "
+                         "frame-src 'none'; object-src 'none'; base-uri 'self'; "
                          "form-action 'self'; frame-ancestors 'none'")
         super().end_headers()
 

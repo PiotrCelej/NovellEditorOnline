@@ -46,23 +46,53 @@ final class ScrivenerFiles {
                 if(files.size()>=2000||value.getLong("size")>10L*1024*1024||!seen.add(path.toLowerCase(Locale.ROOT)))throw new IOException("Duplicate or oversized export file");value.put("name",path);files.put(path,value);
             }
         }
-        if(!nested)for(Map.Entry<String,JSONObject> child:root.entrySet()){
+        for(Map.Entry<String,JSONObject> child:root.entrySet()){
             String path=child.getKey();JSONObject value=child.getValue();if(value.getBoolean("directory")||!validName(path))continue;
             if(files.size()>=2000||value.getLong("size")>10L*1024*1024||!seen.add(path.toLowerCase(Locale.ROOT)))throw new IOException("Duplicate or oversized export file");files.put(path,value);
         }
         return files;
     }
-    private byte[] bytes(Uri uri)throws Exception{
+    private byte[] bytes(Uri uri)throws Exception{return bytes(uri,10*1024*1024);}
+    private byte[] bytes(Uri uri,int limit)throws Exception{
         try(InputStream input=activity.getContentResolver().openInputStream(uri);ByteArrayOutputStream output=new ByteArrayOutputStream()){
             if(input==null)throw new IOException("Missing Scrivener file");byte[] buffer=new byte[65536];int count;
-            while((count=input.read(buffer))!=-1){output.write(buffer,0,count);if(output.size()>10*1024*1024)throw new IOException("Scrivener file exceeds 10 MB");}return output.toByteArray();
+            while((count=input.read(buffer))!=-1){output.write(buffer,0,count);if(output.size()>limit)throw new IOException("Scrivener file exceeds 10 MB");}return output.toByteArray();
         }
     }
     private String hash(byte[] bytes)throws Exception{StringBuilder value=new StringBuilder();for(byte b:MessageDigest.getInstance("SHA-256").digest(bytes))value.append(String.format(Locale.ROOT,"%02x",b&255));return value.toString();}
     JSONObject read(String id)throws Exception{
         JSONArray files=new JSONArray();long total=0;
         for(JSONObject entry:entries(id).values()){byte[] data=bytes(Uri.parse(entry.getString("uri")));total+=data.length;if(total>100L*1024*1024)throw new IOException("Scrivener folder exceeds 100 MB");files.put(new JSONObject().put("name",entry.getString("name")).put("modifiedTime",entry.get("modifiedTime")).put("base64",Base64.encodeToString(data,Base64.NO_WRAP)));}
-        return new JSONObject().put("bindingId",id).put("label","Scrivener").put("files",files);
+        JSONObject result=new JSONObject().put("bindingId",id).put("label","Scrivener").put("files",files);
+        Uri meta=metadataFile(id,false);
+        result.put("metadata",meta==null?JSONObject.NULL:new String(bytes(meta,100*1024*1024),java.nio.charset.StandardCharsets.UTF_8));return result;
+    }
+    private Uri metadataFile(String id,boolean create)throws Exception{
+        Uri parent=root(id);JSONObject notes=children(parent).get("Notes");
+        if(notes==null){if(!create)return null;parent=DocumentsContract.createDocument(activity.getContentResolver(),parent,DocumentsContract.Document.MIME_TYPE_DIR,"Notes");}
+        else{if(!notes.getBoolean("directory"))throw new IOException("Notes must be a directory");parent=Uri.parse(notes.getString("uri"));}
+        if(parent==null)throw new IOException("Cannot create Notes directory");
+        JSONObject file=children(parent).get("atrament.json");
+        if(file!=null){if(file.getBoolean("directory"))throw new IOException("Invalid Atrament metadata");return Uri.parse(file.getString("uri"));}
+        if(!create)return null;
+        Uri target=DocumentsContract.createDocument(activity.getContentResolver(),parent,"application/json","atrament.json");if(target==null)throw new IOException("Cannot create Atrament metadata");return target;
+    }
+    void writeMetadata(String id,String metadata)throws Exception{
+        byte[] data=metadata.getBytes(java.nio.charset.StandardCharsets.UTF_8);if(data.length>100*1024*1024)throw new IOException("Atrament metadata exceeds 100 MB");
+        JSONObject value=new JSONObject(metadata);if(value.getInt("version")!=1||value.getJSONObject("project").getJSONObject("scrivener").getJSONArray("entries").length()==0)throw new IOException("Missing Scrivener mapping");
+        Uri target=metadataFile(id,true);
+        // Keep the previous metadata in private storage before SAF truncates it.
+        try(FileOutputStream backup=new FileOutputStream(new File(activity.getFilesDir(),"atrament-metadata-backup.json"))){backup.write(bytes(target,100*1024*1024));}
+        try(OutputStream output=activity.getContentResolver().openOutputStream(target,"rwt")){if(output==null)throw new IOException("Cannot write Atrament metadata");output.write(data);}
+    }
+    void create(String id,String name)throws Exception{
+        if(!validName(name)||!name.contains("/")||!name.endsWith(".txt"))throw new IOException("Invalid new Scrivener file");
+        String[] parts=name.split("/");Uri parent=root(id);JSONObject directory=children(parent).get(parts[0]);
+        if(directory==null)parent=DocumentsContract.createDocument(activity.getContentResolver(),parent,DocumentsContract.Document.MIME_TYPE_DIR,parts[0]);
+        else{if(!directory.getBoolean("directory"))throw new IOException("Invalid source directory");parent=Uri.parse(directory.getString("uri"));}
+        if(parent==null||children(parent).containsKey(parts[1]))throw new IOException("Source file already exists or directory unavailable");
+        Uri created=DocumentsContract.createDocument(activity.getContentResolver(),parent,"text/plain",parts[1]);if(created==null)throw new IOException("Cannot create Scrivener file");
+        if(!children(parent).containsKey(parts[1]))throw new IOException("Document provider renamed the new file");
     }
     JSONObject write(String id,JSONArray operations)throws Exception{
         if(operations.length()>2000)throw new IOException("Too many files");LinkedHashMap<String,JSONObject> files=entries(id);HashSet<String> seen=new HashSet<>();ArrayList<byte[]> outputs=new ArrayList<>(),originals=new ArrayList<>();ArrayList<Uri> uris=new ArrayList<>();long total=0;

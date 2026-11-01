@@ -15,14 +15,35 @@ class ScrivenerStore{
     const root=await this.root(id),files=[],entries=await fs.readdir(root,{withFileTypes:true}),names=new Set();let size=0;
     const directories=entries.filter(entry=>['Draft','Notes'].includes(entry.name));
     for(const entry of directories)if(entry.isSymbolicLink()||!entry.isDirectory())throw Error('Unsafe Scrivener export directory');
-    const groups=directories.length?directories.map(entry=>({prefix:entry.name+'/',root:path.join(root,entry.name)})):[{prefix:'',root}];
+    const groups=directories.map(entry=>({prefix:entry.name+'/',root:path.join(root,entry.name)}));
+    groups.unshift({prefix:'',root});
     for(const group of groups)for(const entry of await fs.readdir(group.root,{withFileTypes:true})){
       const name=group.prefix+entry.name;if(!entry.isFile()||!validName(name))continue;
       if(names.has(name.toLowerCase()))throw Error('Duplicate Scrivener path');names.add(name.toLowerCase());
       const file=await fs.open(await this.safeFile(root,name),'r');
       try{const stat=await file.stat();if(stat.size>10*1024*1024)throw Error('Scrivener file exceeds 10 MB');size+=stat.size;if(size>100*1024*1024||files.length>=2000)throw Error('Scrivener folder exceeds limits');const bytes=await file.readFile();files.push({name,base64:bytes.toString('base64'),modifiedTime:stat.mtimeMs});}finally{await file.close();}
     }
-    return {bindingId:id,label:path.basename(root),files};
+    let metadata=null;
+    try{metadata=await fs.readFile(await this.metadataFile(root,false),'utf8');if(Buffer.byteLength(metadata)>100*1024*1024)throw Error('Atrament metadata exceeds limits');}catch(error){if(error.code!=='ENOENT')throw error;}
+    return {bindingId:id,label:path.basename(root),files,metadata};
+  }
+  async metadataFile(root,create){
+    const notes=path.join(root,'Notes');if(create)await fs.mkdir(notes,{recursive:true});
+    const stat=await fs.lstat(notes);if(!stat.isDirectory()||stat.isSymbolicLink()||await fs.realpath(notes)!==notes)throw Error('Unsafe Notes directory');
+    const target=path.join(notes,'atrament.json');
+    try{const file=await fs.lstat(target);if(!file.isFile()||file.isSymbolicLink())throw Error('Unsafe Atrament metadata');}catch(error){if(error.code!=='ENOENT')throw error;}
+    return target;
+  }
+  async writeMetadata(id,metadata){
+    if(typeof metadata!=='string'||Buffer.byteLength(metadata)>100*1024*1024)throw Error('Invalid Atrament metadata');
+    const value=JSON.parse(metadata);if(value.version!==1||!value.project?.scrivener?.entries?.length)throw Error('Missing Scrivener mapping');
+    await atomic(await this.metadataFile(await this.root(id),true),metadata);return true;
+  }
+  async create(id,name){
+    if(!validName(name)||!name.includes('/')||!name.endsWith('.txt'))throw Error('Invalid new Scrivener file');
+    const root=await this.root(id),parent=path.join(root,name.split('/')[0]);await fs.mkdir(parent,{recursive:true});
+    const stat=await fs.lstat(parent);if(!stat.isDirectory()||stat.isSymbolicLink()||await fs.realpath(parent)!==parent)throw Error('Unsafe Scrivener directory');
+    const handle=await fs.open(path.join(root,...name.split('/')),'wx',0o600);await handle.close();return true;
   }
   async safeFile(root,name){
     if(!validName(name))throw Error('Invalid Scrivener path');const file=path.join(root,...name.split('/')),parent=path.dirname(file);
@@ -56,6 +77,6 @@ class ScrivenerStore{
       return {written};
     }catch(error){return {written,error:error.message};}
   }
-  dispatch(method,payload){const operation=this.queue.catch(()=>{}).then(()=>method==='read'?this.read(payload.bindingId):this.write(payload.bindingId,payload.operations));this.queue=operation;return operation;}
+  dispatch(method,payload){const operation=this.queue.catch(()=>{}).then(()=>method==='read'?this.read(payload.bindingId):method==='metadata'?this.writeMetadata(payload.bindingId,payload.metadata):method==='create'?this.create(payload.bindingId,payload.name):this.write(payload.bindingId,payload.operations));this.queue=operation;return operation;}
 }
 module.exports={ScrivenerStore,validName};

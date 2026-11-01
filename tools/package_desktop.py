@@ -13,7 +13,7 @@ import zipfile
 ROOT=Path(__file__).resolve().parents[1]
 TOOLS=ROOT/'.build-tools'
 WORK=ROOT/'.build-work'
-VERSION='1.3.1'
+VERSION='2.0.0'
 
 
 def sources():
@@ -54,7 +54,7 @@ def windows(stage_only=False):
     target=output/'Atrament-Windows-x64.zip'
     with zipfile.ZipFile(target,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=3) as archive:
         for file in payload.rglob('*'):
-            if file.is_file():archive.write(file,'Atrament/'+file.relative_to(payload).as_posix())
+            if file.is_file() and file.name!='debug.log':archive.write(file,'Atrament/'+file.relative_to(payload).as_posix())
     print('Windows package: '+str(target),flush=True)
 
 
@@ -88,7 +88,7 @@ def linux():
         tar_bytes(package,'usr/share/applications/atrament.desktop',b'[Desktop Entry]\nType=Application\nName=Atrament\nComment=Pracownia opowiesci\nExec=/opt/atrament/atrament %U\nIcon=atrament\nTerminal=false\nCategories=Office;WordProcessor;\nStartupWMClass=Atrament\n')
         tar_bytes(package,'usr/share/icons/hicolor/192x192/apps/atrament.png',(ROOT/'static/icon-192.png').read_bytes())
         tar_bytes(package,'usr/bin/atrament',b'#!/bin/sh\nexec /opt/atrament/atrament "$@"\n',0o755)
-    control=f'Package: atrament\nVersion: {VERSION}\nArchitecture: amd64\nMaintainer: Atrament developers <noreply@localhost>\nSection: editors\nPriority: optional\nInstalled-Size: {installed_size//1024}\nDepends: libc6 (>= 2.31), libgtk-3-0, libnss3, libgbm1, libasound2t64 | libasound2, libxss1, libatk-bridge2.0-0, libdrm2, libxkbcommon0, libx11-xcb1, libnotify4, libatspi2.0-0, libcups2\nDescription: Atrament standalone novel editor\n Offline editor with native files, Whiteboard and Google Drive synchronization.\n'
+    control=f'Package: atrament\nVersion: {VERSION}\nArchitecture: amd64\nMaintainer: Atrament developers <noreply@localhost>\nSection: editors\nPriority: optional\nInstalled-Size: {installed_size//1024}\nDepends: libc6 (>= 2.31), libgtk-3-0, libnss3, libgbm1, libasound2t64 | libasound2, libxss1, libatk-bridge2.0-0, libdrm2, libxkbcommon0, libx11-xcb1, libnotify4, libatspi2.0-0, libcups2\nDescription: Atrament standalone novel editor\n Local Scrivener text editor with Whiteboard and native files.\n'
     controlfile=WORK/'linux-control.tar.gz'
     with tarfile.open(controlfile,'w:gz') as archive:tar_bytes(archive,'./control',control.encode())
     target=output/f'atrament_{VERSION}_amd64.deb'

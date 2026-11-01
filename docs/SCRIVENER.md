@@ -1,97 +1,62 @@
-# Eksport Scrivenera: Draft i Notes — Atrament
+﻿# Atrament 2.0 — lokalny edytor plików Scrivenera
 
-Atrament 1.3.0 tworzy projekt z katalogu eksportu Scrivenera na urządzeniu albo na Google Drive. Wskaż katalog nadrzędny zawierający:
+Atrament otwiera lokalny katalog synchronizacji tekstowej Scrivenera. Nie zakłada niezależnych projektów i nie zawiera integracji Google Drive.
+
+## Otwarcie i mapowanie
+
+Wybierz **Scrivener → Otwórz katalog Scrivenera…** i wskaż katalog nadrzędny:
 
 ```text
-Mój eksport/
+Moja powieść/
   Draft/
-    1 Pierwsza scena [1].txt
-    2 Rozdział [2].txt
+    1 Scena [1].txt
   Notes/
-    1 Postacie [3].rtf
-    2 Helena [4].rtf
-    3 Miejsca [5].rtf
-    4 Stare Miasto [6].rtf
-    5 Plan [7].rtf
+    2 Helena [2].rtf
+    atrament.json
 ```
 
-Oba podkatalogi mogą zawierać TXT oraz RTF. Eksporty, w których Notes zawiera TXT, są również obsługiwane. Zachowana jest zgodność ze starszym importem płaskiego folderu TXT. Inne katalogi, np. Trashed Files, są pomijane. Aplikacja nie odczytuje wewnętrznych projektów `.scriv` ani `.scrivx`.
+Obsługiwane są TXT oraz tekstowy RTF, bezpośrednio w katalogu głównym, `Draft` i `Notes`. Działa też starszy płaski katalog TXT. Pozostałe podkatalogi nie są przeszukiwane. To katalog tekstów eksportowanych/synchronizowanych przez Scrivenera, nie wewnętrzny pakiet `.scriv` ani plik `.scrivx`.
 
-## Wybór źródła
+Przy pierwszym otwarciu nadaj nazwę projektowi i przypisz pliki do gałęzi Atramentu. Dostępne role to część, rozdział, katalog, scena, katalog postaci, postać, katalog miejsc, miejsce i notatka Whiteboard. Rodzic może być innym plikiem z listy, również dalszym, albo istniejącym elementem projektu. Cykle są odrzucane. Przycisk propozycji typów jest opcjonalny.
 
-1. Otwórz **Scrivener → Importuj pliki Scrivener…**.
-2. Wybierz **Z dysku lokalnego…** lub **Z Google Drive…**.
-3. Lokalnie wskaż katalog nadrzędny Draft/Notes. Na Windows/Linux i Androidzie służy do tego systemowe okno folderu. W wersji przeglądarkowej potrzebne jest `showDirectoryPicker`, np. Chrome/Edge przez HTTPS lub localhost.
-4. Dla Drive połącz właściwe konto przyciskiem w oknie importu. Możesz przeglądać katalogi i wybrać eksport albo wkleić jego link lub identyfikator. Pliki są pobierane do lokalnego projektu przed edycją. Import niczego nie zapisuje do źródła.
+Po wybraniu aktu lub rozdziału kolejne sceny automatycznie otrzymują go jako rodzica. Nowy rozdział jest domyślnie przypisywany do ostatniego aktu. Ręczny wybór aktu lub rozdziału w polu rodzica wyznacza domyślne przypisanie następnych plików. Ręcznie ustawieni rodzice, także główny poziom, pozostają zachowani.
 
-Połączenie z Drive w aplikacji wymaga konfiguracji klienta Google właściwego dla platformy, opisanej w instrukcji instalacji. Połączenie konta w asystencie nie zastępuje logowania w Atramencie.
+Pliki bez przypisanej roli trafiają do sekcji **Inne**, na tym samym poziomie panelu bocznego co Struktura, Pliki, Bohaterowie, Miejsca i Whiteboard. Nie pojawiają się dodatkowo w Strukturze ani w Plikach. Można je czytać, ale edycja, wklejanie, wycinanie i formatowanie są zablokowane. Nie ma opcji „Pomiń”.
 
-## Jedno okno przypisania plików
+**Scrivener → Zmień mapowanie plików…** pozwala zmienić przypisanie wszystkich plików, także tych już przypisanych. Formularz pokazuje aktualne role, tytuły i rodziców. Można zmienić rolę, przenieść plik do innej gałęzi lub do Inne; pozostałe przypisania zachowują swoje ustawienia. Dzieci spoza formularza, których kontener zmienia rolę, trafiają do najbliższego pasującego rodzica. Przed zmianą mapowania aplikacja zapisuje bieżące edycje tekstów, a przed zatwierdzeniem zachowuje kopię projektu w historii.
 
-Lista pokazuje względną ścieżkę, rzeczywisty format, liczbę znaków oraz podgląd tekstu każdego pliku. Nadaj projektowi tytuł, określ typ każdego wiersza, tytuł elementu i rodzica. Dostępne typy:
+## Przenośne mapowania
 
-| Typ | Wynik w Atramencie |
-|---|---|
-| Akt / część, rozdział, katalog | Element drzewa powieści; tekst pliku jest zachowany, jeśli istnieje |
-| Scena | Edytowalny tekst, także dla pustego pliku |
-| Katalog postaci | Grupa opisów w sekcji bohaterów, z możliwością zagnieżdżania |
-| Postać | Karta bohatera; początkowo w grupie Drugoplanowi |
-| Katalog miejsc | Grupa opisów w sekcji miejsc, z możliwością zagnieżdżania |
-| Miejsce | Karta miejsca |
-| Notatka ogólna | Edytowalna notatka w Whiteboard |
-| Pomiń | Plik nie jest dołączany do projektu ani później zapisywany |
+Mapowania, identyfikatory elementów, układ drzewa, komentarze, karty, Whiteboard, załączniki i statystyki są zapisywane w **`Notes/atrament.json`**. Ten plik jest stanem Atramentu, a nie dokumentem do mapowania. W razie potrzeby aplikacja tworzy katalog `Notes`.
 
-Pusty plik może być sceną, kartą bohatera, miejscem, notatką albo nagłówkiem katalogu. Obecność tekstu nie narzuca typu. **Uzupełnij propozycje typów** pomaga w klasyfikacji, ale wszystkie propozycje można zmienić. Nie zgadujemy struktury na podstawie samych pustych plików.
+Aby otworzyć projekt na innym komputerze lub tablecie, przenieś cały katalog wraz z `Notes/atrament.json` i wskaż go w Atramencie. Istniejące mapowania zostaną odtworzone. O przypisanie pytamy wyłącznie dla nowych plików. Zatwierdzenie bez wybrania roli umieści je w Inne; przy kolejnych otwarciach nie będą ponownie zgłaszane. Anulowanie formularza pozostawia je do przypisania przy następnym otwarciu.
 
-Rodzic może znajdować się przed danym plikiem lub dalej na liście, również w drugim podkatalogu. Dla scen wybierzesz część, rozdział lub katalog powieści. Postacie i miejsca przypisujesz do odpowiednich katalogów materiałów. Powiązania tworzące cykl są odrzucane.
+Przy każdym otwarciu aplikacja sprawdza `Notes/atrament.json` i wczytuje zapisane mapowania oraz język projektu. Nie trzeba importować konfiguracji ręcznie. Pusty lub nieprawidłowy plik konfiguracji zgłasza błąd, zamiast uruchamiać ponowne mapowanie.
 
-**Utwórz nowy projekt** zachowuje wcześniejszą pracę w historii. Powiązania używają identyfikatorów elementów i oryginalnych ścieżek, np. `Notes/2 Helena [4].rtf`. Zmiana tytułu lub przeniesienie elementu w Atramencie nie zmienia nazwy pliku źródłowego. Katalog materiałów otworzysz przyciskiem z jego nazwą; możesz zmienić jego tytuł i opis.
+## Odczyt i zapis
 
-## Zmiany w źródłach i synchronizacja przy uruchomieniu
+Przycisk **Edytuj całość**, obok menu **Scrivener**, otwiera wszystkie pliki ze **Struktury** jako jeden ciągły dokument. Obowiązuje kolejność drzewa, także dla tekstów aktów, rozdziałów i folderów. Poszczególne pliki rozdziela wyłącznie linia przerywana na szerokość strony. Materiały spoza Struktury nie są dołączane. Ponowne kliknięcie przycisku lub wybranie pliku w panelu bocznym wraca do edycji pojedynczego pliku.
 
-Przy uruchomieniu Atrament sprawdza eksport powiązany z bieżącym projektem: lokalny folder albo Google Drive. Tę samą kontrolę uruchomisz ręcznie przez **Scrivener → Synchronizuj ze źródłami Scrivenera…**.
+Zmiana edytowanego pliku zapisuje oczekujące zmiany do źródeł Scrivenera. W widoku całości zapis uruchamia również przejście kursorem do innego pliku, kliknięciem lub strzałkami. Granice plików są zachowane; separator nie trafia do zapisywanych tekstów. Komentarze i formatowanie dotyczą pliku, w którym znajduje się kursor.
 
-Komunikaty pojawiają się w małej ramce o stałej wysokości w nagłówku, między nazwą sceny a licznikiem słów. Ich pojawianie się i znikanie nie przesuwa tekstu; dłuższe komunikaty można przewijać wewnątrz ramki. Pasek postępu pojawia się tylko podczas zapisu lub synchronizacji uruchomionych ręcznie, także w otwartym oknie Scrivenera. Przy przesyłaniu plików pokazuje liczbę ukończonych plików; podczas sprawdzania źródeł i kończenia operacji jest animowany. Autozapis, automatyczna synchronizacja Drive i kontrola źródeł przy starcie nie pokazują paska. W trybie skupienia automatyczne komunikaty nie wysuwają nagłówka nad pisany tekst.
+Domyślny język interfejsu to angielski. Zmiana w **Settings → Language / Ustawienia → Język** jest zapamiętywana od razu. Dla otwartego projektu zapisuje się w `Notes/atrament.json`, w polu `project.settings.language`. Każdy projekt może mieć własny język; przy ponownym otwarciu lub przeniesieniu katalogu na inne urządzenie ustawienie projektu ma pierwszeństwo przed ustawieniem urządzenia. Wybór dokonany przed otwarciem projektu jest zapamiętywany na urządzeniu.
 
-- Dla zmienionych plików pojawia się podgląd różnic, podobny do podglądu zapisu: **−** oznacza bieżący tekst w Atramencie, **+** tekst ze źródła Scrivenera. Zaznacz pliki, które chcesz zaimportować. Zatwierdzenie zastępuje ich treść, również własne edycje w Atramencie; wcześniej powstaje kopia projektu w historii.
-- Nowe pliki otrzymują ten sam formularz wyboru roli, tytułu i rodzica co przy tworzeniu projektu. Można dołączyć je do istniejących rozdziałów i katalogów albo powiązać z innymi nowymi plikami, również dalszymi na liście. **Pomiń** zapamiętuje pominięcie danego źródła. Import rozszerza bieżący projekt, zachowując jego tożsamość, dotychczasowe elementy i powiązania.
-- Anulowanie nie importuje zmian. Niezaznaczone zmiany i nierozpatrzone nowe pliki wrócą przy kolejnym sprawdzeniu. Same edycje w Atramencie nie wywołują propozycji importu, jeśli źródła pozostały bez zmian.
-- Przed zatwierdzeniem aplikacja ponownie odczytuje źródła. Zmiana pliku po wyświetleniu podglądu wymaga ponownego porównania. Import nie zapisuje niczego do eksportu Scrivenera. Brakujące źródła nie usuwają elementów projektu.
+Otwarcie katalogu, uruchomienie ostatniego projektu i otwarcie pliku wczytuje aktualną treść z dysku. Dotyczy to również opisów postaci, miejsc, katalogów i notatek Whiteboard. Zmiany wykonane poza Atramentem nie wymagają akceptacji ani wyboru różnic. Ręczne ponowne wczytanie całego katalogu jest dostępne w menu Scrivener.
 
-Stan porównania jest prywatnym ustawieniem urządzenia, zapamiętywanym po imporcie i zapisie do źródeł. Starszy projekt bez tego stanu porównuje pliki z bieżącą treścią projektu przy pierwszym sprawdzeniu. Pominięte pliki z nowego importu nie są ponownie proponowane. Powiązania nowych plików są uwzględniane w ZIP i zwykłej synchronizacji projektu.
+**Zapisz**, **Ctrl+S**, autozapis po przerwie w edycji oraz zapis przy zamykaniu aktualizują pliki źródłowe Scrivenera. Zapis nie otwiera podglądu różnic. Nazwy i lokalizacje istniejących plików pozostają zachowane. Nowe teksty, sceny, opisy kart i notatki dodane w otwartym projekcie otrzymują własne pliki TXT w `Draft` lub `Notes`, z unikalną nazwą i zapamiętanym mapowaniem. Załączniki i komentarze pozostają w danych dodatkowych Atramentu.
 
-Kontrola wymaga dostępu do wskazanego źródła. Jeśli brakuje uprawnień do folderu, połączenia z kontem Drive lub internetu, Atrament pozostawia projekt dostępny do edycji i informuje o nieudanym sprawdzeniu. Po przywróceniu dostępu użyj synchronizacji w menu Scrivener. W przeglądarce może być konieczne ponowne wskazanie folderu; po przeniesieniu projektu na inne urządzenie służy do tego opcja **Wskaż folder Scrivenera na tym urządzeniu…**.
+TXT zachowuje UTF-8 albo UTF-16 LE/BE, BOM i zakończenia wierszy. RTF zachowuje tekst Unicode i akapity; po edycji jest zapisywany jako tekstowy RTF bez odtwarzania stylów czcionek. Pliki RTF z osadzonymi obiektami lub przypisami są chronione przed zapisem. Nietknięte pliki nie są przepisywane. Usunięcie elementu w Atramencie nie usuwa źródła z dysku. Brakującego źródła nie odtwarzamy automatycznie.
 
-## Zapis do tego samego eksportu
+Jeśli plik zmieni się na dysku już po otwarciu, zapis zostaje zatrzymany. Nowszy plik pozostaje nienaruszony, a edycja Atramentu zachowana w kopii lokalnej. Ponowne otwarcie odczyta wersję z dysku. Przed nadpisaniem źródeł aplikacja zachowuje ich oryginalne bajty w prywatnym katalogu `scrivener-backups`. Operacja obejmująca wiele plików może zakończyć się częściowo; komunikat podaje liczbę zapisanych plików.
 
-**Zapisz**, **Ctrl/Cmd+S** oraz **Zapisz pliki Scrivener** otwierają podgląd zmienionych źródeł dla powiązanego projektu. Najpierw zapisywana jest lokalna kopia pracy. Następnie zaznacz pliki i zatwierdź różnice: **−** to źródło, **+** to treść z Atramentu.
+## Platformy i kopie
 
-- Lokalny import zapisuje do tego samego katalogu na urządzeniu; import z Drive aktualizuje pliki w wybranym eksporcie na tym samym koncie.
-- Zachowane są nazwy, położenie Draft/Notes i rzeczywisty format każdego pliku. TXT pozostaje TXT, RTF pozostaje RTF. Dotyczy to również opisów bohaterów i miejsc pochodzących z TXT — nie zmieniamy im rozszerzenia ani formatu.
-- TXT zachowuje UTF-8 lub UTF-16 LE/BE z BOM, BOM oraz zakończenia wierszy. Edytor scen nadal używa podzbioru Markdown Atramentu.
-- RTF zachowuje tekst, Unicode i akapity. Zmieniony dokument jest zapisywany jako tekstowy RTF; style czcionek nie są odtwarzane. Nietknięty dokument nie jest ponownie zapisywany. RTF z osadzonymi obiektami lub przypisami można odczytać, ale zapis jego edycji jest blokowany, aby ich nie usunąć.
-- Nowe sceny, postacie, miejsca i notatki utworzone w Atramencie pozostają w jego lokalnym projekcie i kopiach. Nie tworzą plików w eksporcie Scrivenera. Brakujące lub usunięte źródła nie są odtwarzane, a usunięcie elementu Atramentu nie usuwa oryginału.
+- **Windows 10/11 x64:** natywne okno wyboru katalogu; instalator i ZIP w `installers/windows`.
+- **Android 8.0+, tablet 600 dp:** systemowy wybór folderu i trwałe uprawnienie Storage Access Framework; APK w `installers/android`. Konto Google i usługi Google Play nie są potrzebne.
+- **Przeglądarka:** Chrome/Edge z obsługą `showDirectoryPicker`, przez localhost albo HTTPS. Windows i Android korzystają z hostów natywnych.
 
-Podczas pisania działa zapis lokalny. Zapis do eksportu wymaga powyższego zatwierdzenia. Brak internetu przy źródle Drive pozostawia pracę lokalnie i zgłasza brak możliwości synchronizacji.
+Brak dostępu do katalogu blokuje edycję źródeł; wskaż go ponownie. Historia i ZIP pozostają dostępne jako kopie. Przywracanie treści wymaga otwarcia tego samego projektu Scrivenera. Starsze samodzielne projekty są archiwizowane i można pobrać je jako ZIP z historii; nie są otwierane jako niezależne projekty do edycji.
 
-## Porównania, kopie i kolejne urządzenia
+Menu **Ustawienia** udostępnia historię kopii; nie zawiera opcji importu ani eksportu ZIP.
 
-Przed zapisem sprawdzamy ponownie SHA-256 pliku lokalnego lub treść, wersję i położenie pliku na Drive. Zmiana po wyświetleniu podglądu wymaga ponownego porównania. Drive używa wyłącznie aktualizacji istniejących identyfikatorów (`PATCH`) z `If-Match`; brak warunkowego zapisu lub prawa edycji blokuje operację. Nowe pliki, zmiany nazw i usuwanie nie są wykonywane.
-
-Kopie oryginalnych bajtów powstają przed zapisem. Dla folderów lokalnych są to `scrivener-backups/<operacja>/` w prywatnym katalogu danych aplikacji (Windows/Linux/Android); przeglądarka przechowuje trzy ostatnie zestawy w swoim magazynie. Przy bezpośrednim zapisie Drive kopie są w prywatnym stanie urządzenia — do trzech zestawów, z limitem 140 MB danych Base64. Nie są wysyłane jako pliki do źródła. Historia projektu stanowi dodatkową kopię treści.
-
-Operacja wielu plików nie jest transakcją obejmującą cały eksport. Przy przerwaniu zapisane pliki pozostają; komunikat podaje liczbę ukończonych zapisów. Ponownie porównaj źródła przed kontynuowaniem.
-
-Powiązania ścieżek są częścią ZIP i zwykłej synchronizacji projektu Atramentu. Dostęp do folderu, identyfikator konta i wybór źródła są prywatnymi ustawieniami urządzenia. Po przeniesieniu projektu wybierz **Wskaż folder Scrivenera na tym urządzeniu…**, ponownie wskazując źródło lokalne lub Drive. **Zmień mapowanie plików TXT Scrivenera…** nadal pozwala wiązać elementy drzewa z istniejącymi plikami; zachowuje osobne powiązania kart, notatek i katalogów materiałów.
-
-Dla lokalnego eksportu pozostaje osobna opcja **Synchronizacja plików Scrivener z Drive…**. Porównuje źródła lokalne z istniejącymi plikami w odpowiadającym im eksporcie na Drive, pozwala wybrać kierunek i wymaga zatwierdzenia. Najpierw zapisz edycję z Atramentu do lokalnych źródeł. Projekt importowany bezpośrednio z Drive zapisujesz zwykłym przyciskiem Zapisz, bez pośredniego folderu lokalnego.
-
-## Zgoda Google i ograniczenia
-
-Dostęp do eksportu utworzonego poza Atramentem wymaga osobnej zgody na zakres **`https://www.googleapis.com/auth/drive`**. Przycisk połączenia informuje o dostępie do całego Dysku; kod zapisuje wyłącznie zatwierdzone istniejące pliki wybranego eksportu. Zwykłe połączenie do synchronizacji projektów Atramentu nadal używa `drive.file`. [Zakresy Google Drive](https://developers.google.com/workspace/drive/api/guides/api-specific-auth).
-
-Dodaj zakres `drive` do konfiguracji zgody swojego projektu Google Cloud; klienci platform powinni należeć do tego samego projektu. Android korzysta z natywnych usług Google Play. Nie trzeba podawać hasła Google w Atramencie.
-
-Limity: 2000 plików, 10 MB na plik, 100 MB całego eksportu. Obsługujemy bezpośrednie pliki Draft/Notes, bez dalszych podkatalogów. Parser i zapis Unicode RTF są oparte na [specyfikacji Microsoft](https://learn.microsoft.com/en-us/openspecs/exchange_server_protocols/ms-oxrtfex/1e44fa4c-3ea3-402c-8b21-fb19a617e43b).
-
-Testy zapisu używają plików syntetycznych i izolowanych katalogów, a testy REST — atrapy Drive. Przykładowe eksporty użytkownika są sprawdzane tylko przez odczyt. Rzeczywiste logowanie i zapis na koncie Google oraz wybór folderów na fizycznym tablecie wymagają sprawdzenia na urządzeniu użytkownika.
+Limity: 2000 plików źródłowych, 10 MB na źródło i 100 MB tekstów łącznie. Zapis źródeł sprawdza ich SHA-256, odrzuca niebezpieczne ścieżki i nie podąża za dowiązaniami na Windows.

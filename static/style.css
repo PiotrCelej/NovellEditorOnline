@@ -112,8 +112,19 @@ dialog{border:1px solid #dfe3d6;border-radius:12px;padding:0;width:min(560px,cal
 .note-anchor-preview{margin:0;max-height:160px;overflow:auto;white-space:pre-wrap;border-left:3px solid #bcc8ae;background:#f1f3e9;padding:12px;font:italic 14px/1.7 Georgia,serif;overflow-wrap:anywhere}
 @media(max-width:760px){.notes-heading{padding:18px 9px;gap:1px;flex-wrap:wrap}.notes-heading h2{font-size:18px}.notes-heading>div{flex-basis:100%;margin-bottom:7px}.notes-list{padding:10px 6px}.note-card{padding:9px}.note-text{font-size:max(var(--ui-min-font-size,0px),11px)}.note-card-heading{flex-wrap:wrap}.notes-open .document-scroll{padding:25px 8px}.notes-open .paper{padding:24px 12px}.notes-open .page-note{flex-wrap:wrap}.toolbar button.notes-toggle{font-size:max(var(--ui-min-font-size,0px),10px)}}
 
-.scrivener-source-preview{white-space:pre-wrap;max-height:220px;overflow:auto;max-width:420px;font:13px/1.5 monospace}.scrivener-drive-folders{max-height:42vh;overflow:auto}.research-folder{padding-left:10px;margin:4px 0}.research-folder>summary{cursor:pointer}.research-folder>summary button{font-size:max(var(--ui-min-font-size,0px),12px);text-align:left}
+.scrivener-source-preview{white-space:pre-wrap;max-height:220px;overflow:auto;max-width:420px;font:13px/1.5 monospace}.research-folder{padding-left:10px;margin:4px 0}.research-folder>summary{cursor:pointer}.research-folder>summary button{font-size:max(var(--ui-min-font-size,0px),12px);text-align:left}
 
+.scrivener-controls [aria-pressed=true]{color:var(--green);background:var(--green-light);border-radius:4px}
+.editor.manuscript-editor{min-height:390px}
+.manuscript-file{min-height:2em;outline:none}
+.manuscript-file[contenteditable=false]{color:var(--muted)}
+.manuscript-file:empty::before{content:'\200b'}
+.paper{--manuscript-gutter:clamp(24px,4.7vw,76px)}
+.manuscript-divider{display:block;width:calc(100% + 2 * var(--manuscript-gutter));height:0;border:0;border-top:1px dashed var(--muted);margin:1.5em calc(-1 * var(--manuscript-gutter));user-select:none;pointer-events:none}
+@media(max-width:1100px){.paper{--manuscript-gutter:33px}}
+@media(max-width:760px){.paper{--manuscript-gutter:24px}}
+.notes-open .paper{--manuscript-gutter:clamp(16px,2vw,32px)}
+@media(max-width:760px){.notes-open .paper{--manuscript-gutter:12px}}
 /* Keep all header controls on one row, adapting to the editor pane width. */
 .editor-chrome{container-type:inline-size}
 .workspace-header{height:56px;min-height:56px;display:grid;grid-template-columns:minmax(0,1fr) minmax(48px,1.4fr) auto auto;padding:8px 16px;gap:8px}

@@ -6,5 +6,5 @@ export function validScrivenerPath(name){
   const leaf=parts.at(-1);
   return leaf.length>0&&leaf.length<=255&&/\.(txt|rtf)$/i.test(leaf)&&!/[\\/\x00-\x1f<>:"|?*]/.test(leaf)&&!/[. ]$/.test(leaf)&&!/^\.{1,2}$/.test(leaf)&&! /^(con|prn|aux|nul|com[1-9]|lpt[1-9])\./i.test(leaf);
 }
-export const SCRIVENER_ROLES=['part','chapter','folder','scene','characterFolder','placeFolder','character','place','note','ignore'];
+export const SCRIVENER_ROLES=['part','chapter','folder','scene','characterFolder','placeFolder','character','place','note','other'];
 export const STRUCTURE_ROLES=['part','chapter','folder'];
