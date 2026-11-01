@@ -1,41 +1,13 @@
 import {validScrivenerPath,SCRIVENER_ROLES,STRUCTURE_ROLES} from './scrivener-paths.js';
-import {readRTF,writeRTF} from './scrivener-format.js';
+import {normalText,textHash} from './scrivener-codec.js';
+export {normalText,decodeFiles,textHash,decodeText,encodeText,encodeSource} from './scrivener-codec.js';
+import {backgroundTask} from './background.js';
 import {markdownToHTML} from './editor.js';
-import {uid,newProject,uniqueFilename,uniqueWhiteboardName,validateProject,escapeHTML as esc,base64ToBytes,bytesToBase64,clone} from './model.js';
+import {uid,newProject,uniqueFilename,uniqueWhiteboardName,validateProject,escapeHTML as esc,clone} from './model.js';
 import {getState,putState} from './storage.js';
 import {isNative,nativeRequest} from './native.js';
 import {t} from './i18n.js';
 
-export const normalText=text=>text.replace(/\r\n?/g,'\n');
-export const textHash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),byte=>byte.toString(16).padStart(2,'0')).join('');
-export function decodeText(bytes){
-  let encoding='utf-8',bom=false;
-  if(bytes[0]===255&&bytes[1]===254){encoding='utf-16le';bom=true;}else if(bytes[0]===254&&bytes[1]===255){encoding='utf-16be';bom=true;}else bom=bytes[0]===239&&bytes[1]===187&&bytes[2]===191;
-  const text=new TextDecoder(encoding,{fatal:true}).decode(bytes);
-  if(text.includes('\0'))throw new Error(t('scrivener.encoding'));
-  return {text:normalText(text),encoding,bom,newline:text.includes('\r\n')?'\r\n':text.includes('\r')?'\r':'\n'};
-}
-export function encodeText(text,source){
-  text=normalText(text).replace(/\n/g,source.newline||'\n');
-  if(source.encoding==='utf-16le'||source.encoding==='utf-16be'){
-    const offset=source.bom?2:0,bytes=new Uint8Array(offset+text.length*2),view=new DataView(bytes.buffer),little=source.encoding==='utf-16le';
-    if(offset)view.setUint16(0,0xfeff,little);for(let index=0;index<text.length;index++)view.setUint16(offset+index*2,text.charCodeAt(index),little);return bytes;
-  }
-  const bytes=new TextEncoder().encode(text);if(!source.bom)return bytes;const result=new Uint8Array(bytes.length+3);result.set([239,187,191]);result.set(bytes,3);return result;
-}
-export async function decodeFiles(files){
-  let size=0;const names=new Set(),result=[];
-  if(files.length>2000)throw new Error(t('scrivener.limits'));
-  for(const file of files){
-    if(!validScrivenerPath(file.name)||names.has(file.name.toLocaleLowerCase('pl')))throw new Error(t('scrivener.invalid'));
-    if(typeof file.base64!=='string'||file.base64.length>Math.ceil(10*1024*1024/3)*4)throw new Error(t('scrivener.limits'));
-    names.add(file.name.toLocaleLowerCase('pl'));const bytes=base64ToBytes(file.base64);size+=bytes.length;if(bytes.length>10*1024*1024||size>100*1024*1024)throw new Error(t('scrivener.limits'));
-    const rtf=/\.rtf$/i.test(file.name)||new TextDecoder('ascii').decode(bytes.subarray(0,6)).startsWith('{\\rtf');
-    const decoded=rtf?(bytes.length?readRTF(bytes):{text:'',ignoredObjects:false}):decodeText(bytes);
-    result.push({...file,...decoded,format:rtf?'rtf':'txt',hash:await textHash(bytes),bytes});
-  }
-  return result.sort((a,b)=>a.name.localeCompare(b.name,'pl',{numeric:true}));
-}
 export const sourceTitle=name=>name.split('/').at(-1).replace(/\.(txt|rtf)$/i,'').replace(/^\d+[ ._-]+/,'').replace(/\s*\[\d+\]$/,'').trim().slice(0,150)||name.slice(0,150);
 export const mappingNodes=project=>project.nodes.filter(node=>['part','chapter','scene','folder'].includes(node.type));
 export function suggestScrivenerMapping(project,files){
@@ -80,17 +52,19 @@ export function createScrivenerMapping(project,files,choices){
   return {version:extended?2:1,entries};
 }
 export const markdownLiteral=text=>text.replace(/\\/g,'\\\\').replace(/([*_])/g,'\\$1').replace(/^(#{1,6}) /gm,'\\$1 ');
-function rtfSceneText(markdown){
-  const root=document.createElement('div');root.innerHTML=markdownToHTML(markdown);
+const rtfTextCache=new WeakMap();
+function rtfSceneText(file){
+  const cached=rtfTextCache.get(file);if(cached?.markdown===file.text)return cached.text;
+  const root=document.createElement('div');root.innerHTML=markdownToHTML(file.text);
   const text=node=>node.nodeType===Node.TEXT_NODE?node.textContent:node.nodeName==='BR'?'\n':[...node.childNodes].map(text).join('');
-  return [...root.childNodes].map(text).join('\n\n');
+  const result=[...root.childNodes].map(text).join('\n\n');rtfTextCache.set(file,{markdown:file.text,text:result});return result;
 }
 export function sourceText(project,entry){
   if(entry.role==='character'||entry.role==='place')return project[entry.role==='character'?'characters':'places'].find(item=>item.id===entry.nodeId)?.description??null;
   if(entry.role==='note')return project.whiteboard.find(item=>item.id===entry.nodeId&&item.kind==='note')?.text??null;
   if(['characterFolder','placeFolder'].includes(entry.role))return project.researchFolders?.find(item=>item.id===entry.nodeId)?.description??null;
   const file=project.files[entry.fileId];
-  return file?normalText(entry.format==='rtf'?rtfSceneText(file.text):file.text):entry.fileId?null:project.nodes.some(node=>node.id===entry.nodeId)?'':null;
+  return file?normalText(entry.format==='rtf'?rtfSceneText(file):file.text):entry.fileId?null:project.nodes.some(node=>node.id===entry.nodeId)?'':null;
 }
 export function updateSourceText(project,entry,text){
   if(entry.role==='character'||entry.role==='place'){const card=project[entry.role==='character'?'characters':'places'].find(item=>item.id===entry.nodeId);if(card)card.description=text;return;}
@@ -98,12 +72,7 @@ export function updateSourceText(project,entry,text){
   if(['characterFolder','placeFolder'].includes(entry.role)){const group=project.researchFolders?.find(item=>item.id===entry.nodeId);if(group)group.description=text;return;}
   let file=project.files[entry.fileId];
   if(!file&&!entry.fileId&&text){const node=project.nodes.find(item=>item.id===entry.nodeId);if(node){const id=uid();file={id,title:node.title,name:uniqueFilename(project,node.title),text:''};project.files[id]=file;entry.fileId=id;node.fileId=id;project.activeFile??=id;}}
-  if(file)file.text=entry.format==='rtf'?markdownLiteral(text):text;
-}
-export function encodeSource(text,source){
-  if(source.format!=='rtf')return encodeText(text,source);
-  if(source.ignoredObjects)throw new Error(t('scrivener.rtfObjects'));
-  return writeRTF(normalText(text));
+  if(file){file.text=entry.format==='rtf'?markdownLiteral(text):text;if(entry.format==='rtf')rtfTextCache.set(file,{markdown:file.text,text});}
 }
 export function allowedParent(role,parentRole){
   if(STRUCTURE_ROLES.includes(role)||role==='scene')return STRUCTURE_ROLES.includes(parentRole);
@@ -207,7 +176,7 @@ export function compareSourceChanges(project,files,baseline={}){
 export class ScrivenerFolder{
   constructor(){this.handles=new Map();}
   async choose(id){
-    if(isNative){const result=await nativeRequest('scrivenerChoose',{bindingId:id});if(!result)throw new DOMException('Canceled','AbortError');return {...result,files:await decodeFiles(result.files)};}
+    if(isNative){const result=await nativeRequest('scrivenerChoose',{bindingId:id});if(!result)throw new DOMException('Canceled','AbortError');return {...result,files:await backgroundTask('decode',result.files)};}
     if(!window.showDirectoryPicker)throw new Error(t('folder.unsupported'));
     const handle=await window.showDirectoryPicker({id:'atrament-scrivener',mode:'readwrite'});await putState('scrivener-folder:'+id,handle);this.handles.set(id,handle);return this.read(id);
   }
@@ -216,22 +185,30 @@ export class ScrivenerFolder{
     if(!validScrivenerPath(name))throw new Error(t('scrivener.invalid'));
     const parts=name.split('/');return parts.length===2?(await root.getDirectoryHandle(parts[0])).getFileHandle(parts[1]):root.getFileHandle(name);
   }
-  async read(id){
-    if(isNative){const result=await nativeRequest('scrivenerRead',{bindingId:id});return {...result,files:await decodeFiles(result.files)};}
+  async read(id,names=null){
+    if(names!==null&&(!Array.isArray(names)||names.length>2000||names.some(name=>!validScrivenerPath(name))))throw new Error(t('scrivener.invalid'));
+    if(isNative){const result=await nativeRequest('scrivenerRead',{bindingId:id,names});return {...result,files:await backgroundTask('decode',result.files)};}
     const handle=await this.handle(id),files=[];let total=0;const directories=[];
+    if(names!==null){
+      for(const name of new Set(names)){
+        try{const file=await (await this.fileHandle(handle,name)).getFile();total+=file.size;if(file.size>10*1024*1024||total>100*1024*1024)throw new Error(t('scrivener.limits'));files.push({name,modifiedTime:file.lastModified,blob:file});}
+        catch(error){if(error.name!=='NotFoundError')throw error;}
+      }
+      return {bindingId:id,files:await backgroundTask('decode',files)};
+    }
     for await(const [name,entry] of handle.entries())if(entry.kind==='directory'&&['Draft','Notes'].includes(name))directories.push([name+'/',entry]);
     directories.unshift(['',handle]);
     for(const [prefix,directory] of directories)for await(const [name,entry] of directory.entries()){
       const path=prefix+name;if(entry.kind!=='file'||!validScrivenerPath(path))continue;
       const file=await entry.getFile();total+=file.size;if(file.size>10*1024*1024||files.length>=2000||total>100*1024*1024)throw new Error(t('scrivener.limits'));
-      files.push({name:path,modifiedTime:file.lastModified,base64:bytesToBase64(new Uint8Array(await file.arrayBuffer()))});
+      files.push({name:path,modifiedTime:file.lastModified,blob:file});
     }
     let metadata=null;
     try{const file=await (await (await handle.getDirectoryHandle('Notes')).getFileHandle('atrament.json')).getFile();if(file.size>100*1024*1024)throw new Error(t('scrivener.limits'));metadata=await file.text();}catch(error){if(error.name!=='NotFoundError')throw error;}
-    return {bindingId:id,label:handle.name,files:await decodeFiles(files),metadata};
+    return {bindingId:id,label:handle.name,files:await backgroundTask('decode',files),metadata};
   }
   async writeMetadata(id,project){
-    const metadata=JSON.stringify({version:1,project});
+    const metadata=await backgroundTask('metadata',project);
     if(isNative)return nativeRequest('scrivenerMetadata',{bindingId:id,metadata});
     const root=await this.handle(id),notes=await root.getDirectoryHandle('Notes',{create:true}),file=await notes.getFileHandle('atrament.json',{create:true}),stream=await file.createWritable();
     try{await stream.write(metadata);await stream.close();}catch(error){try{await stream.abort();}catch{}throw error;}
@@ -244,12 +221,24 @@ export class ScrivenerFolder{
     await directory.getFileHandle(parts[1],{create:true});
   }
   async write(id,operations){
-    if(isNative){const result=await nativeRequest('scrivenerWrite',{bindingId:id,operations});if(result.error)throw new Error(t('scrivener.partial',{count:result.written.length,message:result.error}));return result;}
+    if(isNative)return nativeRequest('scrivenerWrite',{bindingId:id,operations});
     const handle=await this.handle(id),prepared=[];
-    for(const operation of operations){if(!validScrivenerPath(operation.name))throw new Error(t('scrivener.invalid'));const fileHandle=await this.fileHandle(handle,operation.name),file=await fileHandle.getFile(),bytes=new Uint8Array(await file.arrayBuffer());if(await textHash(bytes)!==operation.expectedHash)throw new Error(t('scrivener.stale'));const [before]=await decodeFiles([{name:operation.name,base64:bytesToBase64(bytes)}]),[after]=await decodeFiles([{name:operation.name,base64:operation.base64}]);if(before.format!==after.format)throw new Error(t('scrivener.invalid'));prepared.push({operation,fileHandle,base64:bytesToBase64(bytes)});}
+    for(const operation of operations){
+      if(!validScrivenerPath(operation.name))throw new Error(t('scrivener.invalid'));
+      const fileHandle=await this.fileHandle(handle,operation.name),file=await fileHandle.getFile();
+      if(file.size>10*1024*1024)throw new Error(t('scrivener.limits'));
+      const [before]=await backgroundTask('decode',[{name:operation.name,blob:file}]);
+      if(before.hash!==operation.expectedHash)throw new Error(t('scrivener.stale'));
+      const [after]=await backgroundTask('decode',[{name:operation.name,base64:operation.base64}]);
+      if(before.format!==after.format)throw new Error(t('scrivener.invalid'));
+      prepared.push({operation,fileHandle,base64:before.base64,bytes:after.bytes});
+    }
     const key='scrivener-backup:'+id,backups=await getState(key)||[];await putState(key,[{date:new Date().toISOString(),files:prepared.map(({operation,base64})=>({name:operation.name,base64}))},...backups].slice(0,3));
-    for(const {operation,fileHandle} of prepared){const current=await fileHandle.getFile();if(await textHash(await current.arrayBuffer())!==operation.expectedHash)throw new Error(t('scrivener.stale'));const stream=await fileHandle.createWritable();try{await stream.write(base64ToBytes(operation.base64));await stream.close();}catch(error){try{await stream.abort();}catch{}throw error;}}
-    return {written:operations.map(operation=>operation.name)};
+    const written=[];
+    try{
+      for(const {operation,fileHandle,bytes} of prepared){const current=await fileHandle.getFile();if(await textHash(await current.arrayBuffer())!==operation.expectedHash)throw new Error(t('scrivener.stale'));const stream=await fileHandle.createWritable();try{await stream.write(bytes);await stream.close();}catch(error){try{await stream.abort();}catch{}throw error;}written.push(operation.name);}
+      return {written};
+    }catch(error){return {written,error:error.message};}
   }
 }
 export function lineDiff(before,after){

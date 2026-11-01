@@ -91,7 +91,7 @@ public final class MainActivity extends Activity {
                 final int requestId=id;
                 switch(method){
                     case "scrivenerChoose":runOnUiThread(()->{if(scrivenerRequest!=null){reply(requestId,null,new IOException("Folder picker is already open"));return;}scrivenerRequest=requestId;scrivenerBinding=payload.optString("bindingId");int flags=Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION;startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(flags),PICK_SCRIVENER);});break;
-                    case "scrivenerRead":reply(id,new ScrivenerFiles(MainActivity.this).read(payload.getString("bindingId")),null);break;
+                    case "scrivenerRead":if(payload.has("names")&&!payload.isNull("names")&&!(payload.get("names") instanceof JSONArray))throw new IOException("Invalid Scrivener paths");reply(id,new ScrivenerFiles(MainActivity.this).read(payload.getString("bindingId"),payload.optJSONArray("names")),null);break;
                     case "scrivenerMetadata":new ScrivenerFiles(MainActivity.this).writeMetadata(payload.getString("bindingId"),payload.getString("metadata"));reply(id,true,null);break;
                     case "scrivenerCreate":new ScrivenerFiles(MainActivity.this).create(payload.getString("bindingId"),payload.getString("name"));reply(id,true,null);break;
                     case "scrivenerWrite":reply(id,new ScrivenerFiles(MainActivity.this).write(payload.getString("bindingId"),payload.getJSONArray("operations")),null);break;

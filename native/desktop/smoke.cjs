@@ -89,15 +89,35 @@ async function run(window,store,directory){
     assert.equal(project.scrivener.entries.find(entry=>entry.name==='Draft/1 Scene [1].txt').fileId,sceneId);
     assert.equal(project.scrivener.entries.find(entry=>entry.name==='Notes/2 Reference [2].txt').fileId,otherId);
     checks.push('All files can be remapped with current roles prefilled and stable identities');
+    // Hold the actual native write while the renderer navigates and accepts edits.
+    await js(`document.querySelector('[data-action="file-open"][data-id="${sceneId}"]').click()`);
+    await wait(window,"document.querySelector('#editor').textContent.includes('Changed externally')");
+    await js("(async()=>{const {ScrivenerFolder}=await import('/static/scrivener.js');const write=ScrivenerFolder.prototype.write;ScrivenerFolder.prototype.write=async function(...args){ScrivenerFolder.prototype.write=write;await new Promise(resolve=>window.releaseSourceWrite=resolve);return write.apply(this,args);};})()");
+    await js("document.querySelector('#editor').innerHTML='<p>Changed externally; first background version</p>';document.querySelector('#editor').dispatchEvent(new InputEvent('input',{bubbles:true}))");
+    await js(`document.querySelector('[data-action="file-open"][data-id="${otherId}"]').click()`);
+    await wait(window,"!!window.releaseSourceWrite && document.querySelector('#editor').textContent.includes('reference')");
+    await js("document.querySelector('#editor').innerHTML='<p>Reference edited during save</p>';document.querySelector('#editor').dispatchEvent(new InputEvent('input',{bubbles:true}))");
+    await js(`document.querySelector('[data-action="file-open"][data-id="${sceneId}"]').click()`);
+    await wait(window,"document.querySelector('#editor').textContent.includes('first background version')");
+    await js("document.querySelector('#editor').innerHTML='<p>Changed externally; newer background version</p>';document.querySelector('#editor').dispatchEvent(new InputEvent('input',{bubbles:true}))");
+    assert.equal((await fs.readFile(scene,'utf8')).includes('background'),false);
+    await js('window.releaseSourceWrite();window.atramentFlush()');
+    assert.equal(await fs.readFile(scene,'utf8'),'\ufeffChanged externally; newer background version');
+    assert.equal(await fs.readFile(other,'utf8'),'Reference edited during save');
+    checks.push('Native background write permits navigation and editing; newer edits and BOM survive queued saves');
     // Conflict protection uses the bytes loaded when the file was opened.
     const active=project.scrivener.entries.find(entry=>entry.name==='Draft/1 Scene [1].txt');
     await js(`document.querySelector('[data-action="file-open"][data-id="${active.fileId}"]').click()`);await wait(window,"document.querySelector('#editor').textContent.includes('Changed externally')");
+    await js('window.atramentFlush()');
     await fs.writeFile(scene,'Newer external version');
     await js("document.querySelector('#editor').innerHTML='<p>Unpublished edit</p>';document.querySelector('#editor').dispatchEvent(new InputEvent('input',{bubbles:true}));document.dispatchEvent(new KeyboardEvent('keydown',{key:'s',ctrlKey:true,bubbles:true}))");
     await wait(window,"document.querySelector('#notice').classList.contains('error')");assert.equal(await fs.readFile(scene,'utf8'),'Newer external version');
     checks.push('Concurrent external edits are never overwritten');
     await js("document.querySelector('[data-action=scrivener-menu]').click();document.querySelector('[data-action=scrivener-sync]').click()");await wait(window,"!document.querySelector('#dialog').open && document.querySelector('#editor').textContent.includes('Newer external version')");
     const backend=new ScrivenerStore(path.join(directory,'backend-data'));await backend.bind('flat',source);
+    const selected=await backend.read('flat',['Draft/1 Scene [1].txt']);assert.equal(selected.files.length,1);assert.equal(selected.metadata,undefined);
+    assert.equal((await backend.read('flat',['Draft/missing.txt'])).files.length,0);
+    await assert.rejects(backend.read('flat',['../escape.txt']));await assert.rejects(backend.read('flat','Draft/1 Scene [1].txt'));
     for(const name of ['../escape.txt','Draft/../../escape.txt','Notes/atrament.json','/absolute.txt'])assert.equal(validName(name),false);
     const before=await fs.readFile(scene);
     await assert.rejects(backend.write('flat',[{name:'Draft/1 Scene [1].txt',expectedHash:hash(before),base64:Buffer.from('Unsafe').toString('base64')},{name:'Draft/missing.txt',expectedHash:hash(before),base64:''}]));assert.deepEqual(await fs.readFile(scene),before);

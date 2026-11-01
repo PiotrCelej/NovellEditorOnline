@@ -61,9 +61,18 @@ final class ScrivenerFiles {
     }
     private String hash(byte[] bytes)throws Exception{StringBuilder value=new StringBuilder();for(byte b:MessageDigest.getInstance("SHA-256").digest(bytes))value.append(String.format(Locale.ROOT,"%02x",b&255));return value.toString();}
     JSONObject read(String id)throws Exception{
+        return read(id,null);
+    }
+    JSONObject read(String id,JSONArray names)throws Exception{
+        HashSet<String> requested=null;
+        if(names!=null){
+            if(names.length()>2000)throw new IOException("Too many files");requested=new HashSet<>();
+            for(int i=0;i<names.length();i++){String name=names.getString(i);if(!validName(name))throw new IOException("Invalid Scrivener path");requested.add(name);}
+        }
         JSONArray files=new JSONArray();long total=0;
-        for(JSONObject entry:entries(id).values()){byte[] data=bytes(Uri.parse(entry.getString("uri")));total+=data.length;if(total>100L*1024*1024)throw new IOException("Scrivener folder exceeds 100 MB");files.put(new JSONObject().put("name",entry.getString("name")).put("modifiedTime",entry.get("modifiedTime")).put("base64",Base64.encodeToString(data,Base64.NO_WRAP)));}
+        for(JSONObject entry:entries(id).values()){if(requested!=null&&!requested.contains(entry.getString("name")))continue;byte[] data=bytes(Uri.parse(entry.getString("uri")));total+=data.length;if(total>100L*1024*1024)throw new IOException("Scrivener folder exceeds 100 MB");files.put(new JSONObject().put("name",entry.getString("name")).put("modifiedTime",entry.get("modifiedTime")).put("base64",Base64.encodeToString(data,Base64.NO_WRAP)));}
         JSONObject result=new JSONObject().put("bindingId",id).put("label","Scrivener").put("files",files);
+        if(requested!=null)return result;
         Uri meta=metadataFile(id,false);
         result.put("metadata",meta==null?JSONObject.NULL:new String(bytes(meta,100*1024*1024),java.nio.charset.StandardCharsets.UTF_8));return result;
     }

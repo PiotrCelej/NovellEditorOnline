@@ -1,19 +1,20 @@
-import {ScrivenerFolder,importScrivener,appendScrivenerFiles,sourceTitle,allowedParent,sourceText,updateSourceText,encodeSource} from './scrivener.js';
+import {ScrivenerFolder,importScrivener,appendScrivenerFiles,sourceTitle,allowedParent,sourceText,updateSourceText} from './scrivener.js';
 import {SCRIVENER_ROLES} from './scrivener-paths.js';
-import {uid,clone,validateProject,safeName,escapeHTML as esc,bytesToBase64} from './model.js';
+import {uid,clone,validateProject,safeName,escapeHTML as esc} from './model.js';
 import {getState,putState,backup} from './storage.js';
 import {t} from './i18n.js';
 import {plainText} from './editor.js';
 import {rebaseNotes} from './notes.js';
+import {backgroundTask} from './background.js';
 
 export function createScrivener({getProject,persist,replaceProject,change,renderAll,showDialog,formShell,field,input,toast,operationProgress}){
   const folder=new ScrivenerFolder(),sessions=new Map(),$=selector=>document.querySelector(selector);
   const bindingKey=id=>'scrivener-binding:'+id;
-  let busy=false;
-  async function run(action,{automatic=false}={}){
+  let busy=false,backgroundWork=false;
+  async function run(action,{automatic=false,background=false}={}){
     if(busy)throw new Error(t('sync.alreadyBusy'));
-    busy=true;const progress=operationProgress.start('progress.scrivenerSave',1,{automatic});
-    try{return await action(progress);}catch(error){if(error.name!=='AbortError')throw error;}finally{busy=false;progress.finish();}
+    busy=true;backgroundWork=background;const progress=operationProgress.start('progress.scrivenerSave',1,{automatic});
+    try{return await action(progress);}catch(error){if(error.name!=='AbortError')throw error;}finally{busy=false;backgroundWork=false;progress.finish();}
   }
   function ensure(project){if(getProject()!==project)throw new Error(t('scrivener.stale'));}
   function wide(){$('#dialog').classList.add('scrivener-dialog');}
@@ -45,7 +46,7 @@ export function createScrivener({getProject,persist,replaceProject,change,render
   async function persistMetadata(project){
     const session=sessions.get(project.id);
     if(!session||!project.scrivener?.entries.length)return;
-    const portable=clone(project);delete portable.drive;
+    const portable={...project};delete portable.drive;
     await folder.writeMetadata(session.id,portable);
   }
   function canEdit(fileId){
@@ -143,27 +144,35 @@ export function createScrivener({getProject,persist,replaceProject,change,render
       if(added.length)assignAdded(getProject(),added);else if(!automatic)toast(t('scrivener.loaded'));
     },{automatic});
   }
-  async function readFile(fileId){
-    const project=getProject(),session=sessions.get(project.id),entry=project.scrivener?.entries.find(item=>item.fileId===fileId);
-    if(!entry)return;
-    if(!session)throw new Error(t('scrivener.chooseAgain'));
-    const selection=await folder.read(session.id);ensure(project);const file=selection.files.find(file=>file.name===entry.name);
-    if(!file){session.files.delete(entry.name);updateSourceText(project,entry,'');renderAll();throw new Error(t('scrivener.missing'));}
-    applyFile(project,entry,file);session.files.set(entry.name,file);
+  function dirty(project,session,entry){
+    const original=session.files.get(entry.name);
+    return session.writing?.has(entry.name)||original&&sourceText(project,entry)!==original.text;
   }
+  async function readFile(fileId){return readFiles([fileId]);}
   async function readFiles(fileIds){
-    const project=getProject(),session=sessions.get(project.id);if(!session)throw new Error(t('scrivener.chooseAgain'));
-    const selection=await folder.read(session.id);ensure(project);const files=new Map(selection.files.map(file=>[file.name,file])),ids=new Set(fileIds);
-    for(const entry of project.scrivener.entries)if(ids.has(entry.fileId)){
+    const project=getProject(),session=sessions.get(project.id),revision=project.revision;
+    if(!session)return;
+    const ids=new Set(fileIds),entries=project.scrivener.entries.filter(entry=>ids.has(entry.fileId)&&!dirty(project,session,entry));
+    if(!entries.length)return;
+    const baselines=new Map(entries.map(entry=>[entry.name,session.files.get(entry.name)]));
+    const selection=await folder.read(session.id,entries.map(entry=>entry.name));ensure(project);
+    if(project.revision!==revision)return;
+    const files=new Map(selection.files.map(file=>[file.name,file]));
+    for(const entry of entries){
+      // An edit or a save may have started while the read was in flight.
+      if(dirty(project,session,entry)||session.files.get(entry.name)!==baselines.get(entry.name))continue;
       const file=files.get(entry.name);
-      if(file){applyFile(project,entry,file);session.files.set(entry.name,file);}else{session.files.delete(entry.name);updateSourceText(project,entry,'');}
+      if(file){applyFile(project,entry,file);session.files.set(entry.name,file);}
+      else{session.files.delete(entry.name);updateSourceText(project,entry,'');throw new Error(t('scrivener.missing'));}
     }
   }
   async function readEntity(nodeId){
     const project=getProject(),session=sessions.get(project.id),entry=project.scrivener?.entries.find(item=>item.nodeId===nodeId);
     if(!entry)return;
     if(!session)throw new Error(t('scrivener.chooseAgain'));
-    const selection=await folder.read(session.id);ensure(project);const file=selection.files.find(file=>file.name===entry.name);
+    if(dirty(project,session,entry))return;
+    const baseline=session.files.get(entry.name);
+    const selection=await folder.read(session.id,[entry.name]);ensure(project);if(dirty(project,session,entry)||session.files.get(entry.name)!==baseline)return;const file=selection.files.find(file=>file.name===entry.name);
     if(!file){session.files.delete(entry.name);throw new Error(t('scrivener.missing'));}
     applyFile(project,entry,file);session.files.set(entry.name,file);
   }
@@ -182,25 +191,37 @@ export function createScrivener({getProject,persist,replaceProject,change,render
       await folder.create(session.id,name);ensure(project);
       entries.push({name,nodeId:candidate.nodeId,fileId:candidate.fileId,role:candidate.role,format:'txt'});
     }
-    if(candidates.length){const selection=await folder.read(session.id);for(const file of selection.files)if(!session.files.has(file.name)&&entries.some(entry=>entry.name===file.name))session.files.set(file.name,file);}
+    if(candidates.length){const selection=await folder.read(session.id,entries.filter(entry=>!session.files.has(entry.name)).map(entry=>entry.name));for(const file of selection.files)if(!session.files.has(file.name)&&entries.some(entry=>entry.name===file.name))session.files.set(file.name,file);}
   }
   async function save({automatic=false}={}){
     const project=getProject();if(!project.scrivener?.entries.length){if(!automatic)await openFolder();return;}
     return run(async progress=>{
       const session=sessions.get(project.id);if(!session)throw new Error(t('scrivener.chooseAgain'));
       await bindNewTexts(project,session);
-      const selection=await folder.read(session.id);ensure(project);const current=new Map(selection.files.map(file=>[file.name,file])),operations=[];
+      ensure(project);
+      const changes=[];
       for(const entry of project.scrivener.entries){
         if(entry.role==='other')continue;
-        const original=session.files.get(entry.name),text=sourceText(project,entry);if(!original||text===null||text===original.text)continue;
-        const file=current.get(entry.name);if(!file||file.hash!==original.hash)throw new Error(t('scrivener.changedOnDisk'));
-        operations.push({name:entry.name,expectedHash:file.hash,base64:bytesToBase64(encodeSource(text,file))});
+        const original=session.files.get(entry.name),text=sourceText(project,entry);
+        if(!original||text===null||text===original.text)continue;
+        // Capture exactly the version being saved, never the model after I/O.
+        const {hash,format,encoding,bom,newline,ignoredObjects}=original;
+        changes.push({name:entry.name,text,source:{hash,format,encoding,bom,newline,ignoredObjects}});
       }
-      progress.update('progress.scrivenerSave',0,Math.max(1,operations.length));
-      if(operations.length){await folder.write(session.id,operations);const saved=await folder.read(session.id);for(const file of saved.files)if(operations.some(operation=>operation.name===file.name))session.files.set(file.name,file);}
+      progress.update('progress.scrivenerSave',0,Math.max(1,changes.length));
+      if(changes.length){
+        session.writing=new Set(changes.map(change=>change.name));
+        try{
+          const {operations,files}=await backgroundTask('encode',changes);
+          const result=await folder.write(session.id,operations);ensure(project);
+          const written=new Set(result.written);
+          for(const file of files)if(written.has(file.name))session.files.set(file.name,file);
+          if(result.error)throw new Error(t('scrivener.partial',{count:written.size,message:result.error}));
+        }finally{session.writing=null;}
+      }
       const error=await persist();if(error)throw error;
       if(!automatic)toast(t('scrivener.savedLocal'));
-    },{automatic});
+    },{automatic,background:true});
   }
   async function mapFiles(){
     // Save pending edits before a file can become read-only through a role change.
@@ -208,5 +229,5 @@ export function createScrivener({getProject,persist,replaceProject,change,render
     return run(async()=>{const project=getProject(),session=sessions.get(project.id);if(!session)throw new Error(t('scrivener.chooseAgain'));const selection=await folder.read(session.id);ensure(project);if(selection.files.length)assignAdded(project,selection.files,{remap:true});else toast(t('scrivener.noFilesToMap'));});
   }
   async function idle(){while(busy)await new Promise(resolve=>setTimeout(resolve,20));}
-  return {get busy(){return busy;},get ready(){return sessions.has(getProject().id);},idle,canEdit,persistMetadata,readFile,readFiles,readEntity,save,sync,openFolder,actions:{'scrivener-menu':menu,'scrivener-import':openFolder,'scrivener-import-local':openFolder,'scrivener-rebind':openFolder,'scrivener-sync':()=>sync(),'scrivener-save':()=>save(),'scrivener-map':mapFiles}};
+  return {get busy(){return busy;},get blocking(){return busy&&!backgroundWork;},get ready(){return sessions.has(getProject().id);},idle,canEdit,persistMetadata,readFile,readFiles,readEntity,save,sync,openFolder,actions:{'scrivener-menu':menu,'scrivener-import':openFolder,'scrivener-import-local':openFolder,'scrivener-rebind':openFolder,'scrivener-sync':()=>sync(),'scrivener-save':()=>save(),'scrivener-map':mapFiles}};
 }

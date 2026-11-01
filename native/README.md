@@ -7,6 +7,8 @@ Wspólny interfejs znajduje się w `static/` i `templates/`. `static/native.js` 
 
 Otwarcie źródeł zawsze odczytuje tekst z dysku. Zapis ręczny, autozapis i zamknięcie zapisują istniejące źródła. Nowe teksty w powiązanym projekcie dostają pliki TXT. Mapowania i funkcje dodatkowe są przenoszone z `Notes/atrament.json`. Szczegóły: [Scrivener](../docs/SCRIVENER.md).
 
+Zapis przy zmianie dokumentu działa w tle i łączy oczekujące żądania. Wspólny Web Worker konwertuje TXT/RTF, liczy SHA-256 i serializuje mapowania. Windows korzysta z asynchronicznego I/O hosta Electron, a Android z kolejki I/O poza wątkiem UI. Otwarcie pojedynczego pliku odczytuje tylko wskazane źródło, bez ponownego dekodowania całego katalogu ani odczytu `atrament.json`. Niezapisane edycje mają pierwszeństwo przed odświeżeniem z dysku; ręczny zapis i zamknięcie czekają na kolejkę.
+
 ## Budowanie na Windows
 
 Narzędzia i cache są w ignorowanym `.build-tools`, wyniki pośrednie w `.build-work`.

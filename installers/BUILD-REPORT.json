@@ -5,32 +5,25 @@
     "Windows PE, current native host and matching web assets",
     "Android DEX, version 2.0.0 (6), current web assets, no Google Play services or network permission",
     "APK v2/v3 signature and original local signing certificate",
-    "Removed Drive/OAuth and standalone-project modules absent from both packages",
-    "Windows native smoke PASS with isolated profile and synthetic Scrivener sources",
-    "Atomic Windows saves recover from transient locks; persistent failures retain the previous state",
-    "ZIP integrity and complete current source match in both packages",
-    "Android APK 4-byte alignment verified"
+    "Removed Drive/OAuth and standalone-project modules absent from both packages"
   ],
   "artifacts": [
     {
       "platform": "windows",
       "file": "installers\\windows\\Atrament-Windows-x64.zip",
-      "bytes": 166942884,
-      "sha256": "bb83e94dc3b892899c87146e7dbc559cdccbcd7232add178162e1a1f1daa52a2"
+      "bytes": 166946503,
+      "sha256": "12e1d8d3e145e48b8fbaf83edd296145f30bf021952fc554243e729ca46cf5f3"
     },
     {
       "platform": "android",
       "file": "installers\\android\\Atrament-Android-tablet.apk",
-      "bytes": 158497,
-      "sha256": "11afaefe86607bfc8ce78ee4d186779935ae4abaa6affeb7e178ed6f2bf620dc"
+      "bytes": 162830,
+      "sha256": "eff98dec5cdc736acf602fb0bf49cd0b3d438172f0c190cdfe1a507f8ff1be6c"
     }
   ],
   "runtimeTesting": {
     "windows": "native smoke with isolated profile and real synthetic source files",
-    "browser": "Whole manuscript editing, click/keyboard/navigation saves, TXT/RTF, file-local comments, mapping, portable languages and appearance (tests from implementation)",
+    "browser": "File System Access API, TXT/RTF, mapping, notes, archive, appearance and languages",
     "android": "build, assets, manifest and signature validation; physical SAF picker not tested"
-  },
-  "builtAt": "2026-11-01T19:45:14.350012+00:00",
-  "buildScope": "windows,android",
-  "windowsSmokeReport": ".test-artifacts/native-eaa85a6b/result.json"
+  }
 }

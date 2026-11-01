@@ -10,6 +10,7 @@ from app import AppHandler
 from generate_icons import launch
 from playwright.sync_api import sync_playwright
 from manuscript_checks import check_manuscript
+from background_save_checks import check_background_save,check_android_bridge
 
 
 class QuietHandler(AppHandler):
@@ -258,6 +259,8 @@ def main():
         with sync_playwright() as p:
             browser=launch(p)
             check_manuscript(browser,f'http://localhost:{server.server_port}')
+            check_background_save(browser,f'http://localhost:{server.server_port}')
+            check_android_bridge(browser,f'http://localhost:{server.server_port}')
             check_language_preferences(browser,f'http://localhost:{server.server_port}')
             check_invalid_configuration(browser,f'http://localhost:{server.server_port}')
             check_mapping_defaults(browser,f'http://localhost:{server.server_port}')

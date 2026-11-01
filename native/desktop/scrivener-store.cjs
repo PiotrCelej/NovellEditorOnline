@@ -11,15 +11,27 @@ class ScrivenerStore{
   async bindings(){try{return JSON.parse(await fs.readFile(this.bindingsFile,'utf8'));}catch(error){if(error.code==='ENOENT')return {};throw error;}}
   async bind(id,folder){if(!validId(id))throw Error('Invalid binding');const bindings=await this.bindings();bindings[id]=await fs.realpath(folder);await atomic(this.bindingsFile,JSON.stringify(bindings));return this.read(id);}
   async root(id){if(!validId(id))throw Error('Invalid binding');const folder=(await this.bindings())[id];if(!folder)throw Error('Select the Scrivener folder on this device');const root=await fs.realpath(folder);if(root!==folder)throw Error('The Scrivener folder has moved');return root;}
-  async read(id){
-    const root=await this.root(id),files=[],entries=await fs.readdir(root,{withFileTypes:true}),names=new Set();let size=0;
+  async read(id,names=null){
+    if(names!==null){
+      if(!Array.isArray(names)||names.length>2000||names.some(name=>!validName(name)))throw Error('Invalid Scrivener paths');
+      const root=await this.root(id),files=[];let size=0;
+      for(const name of new Set(names)){
+        try{
+          const file=await fs.open(await this.safeFile(root,name),'r');
+          try{const stat=await file.stat();size+=stat.size;if(stat.size>10*1024*1024||size>100*1024*1024)throw Error('Scrivener read exceeds limits');const bytes=await file.readFile();files.push({name,base64:bytes.toString('base64'),modifiedTime:stat.mtimeMs});}finally{await file.close();}
+        }
+        catch(error){if(error.code!=='ENOENT')throw error;}
+      }
+      return {bindingId:id,files};
+    }
+    const root=await this.root(id),files=[],entries=await fs.readdir(root,{withFileTypes:true}),seenNames=new Set();let size=0;
     const directories=entries.filter(entry=>['Draft','Notes'].includes(entry.name));
     for(const entry of directories)if(entry.isSymbolicLink()||!entry.isDirectory())throw Error('Unsafe Scrivener export directory');
     const groups=directories.map(entry=>({prefix:entry.name+'/',root:path.join(root,entry.name)}));
     groups.unshift({prefix:'',root});
     for(const group of groups)for(const entry of await fs.readdir(group.root,{withFileTypes:true})){
       const name=group.prefix+entry.name;if(!entry.isFile()||!validName(name))continue;
-      if(names.has(name.toLowerCase()))throw Error('Duplicate Scrivener path');names.add(name.toLowerCase());
+      if(seenNames.has(name.toLowerCase()))throw Error('Duplicate Scrivener path');seenNames.add(name.toLowerCase());
       const file=await fs.open(await this.safeFile(root,name),'r');
       try{const stat=await file.stat();if(stat.size>10*1024*1024)throw Error('Scrivener file exceeds 10 MB');size+=stat.size;if(size>100*1024*1024||files.length>=2000)throw Error('Scrivener folder exceeds limits');const bytes=await file.readFile();files.push({name,base64:bytes.toString('base64'),modifiedTime:stat.mtimeMs});}finally{await file.close();}
     }
@@ -77,6 +89,6 @@ class ScrivenerStore{
       return {written};
     }catch(error){return {written,error:error.message};}
   }
-  dispatch(method,payload){const operation=this.queue.catch(()=>{}).then(()=>method==='read'?this.read(payload.bindingId):method==='metadata'?this.writeMetadata(payload.bindingId,payload.metadata):method==='create'?this.create(payload.bindingId,payload.name):this.write(payload.bindingId,payload.operations));this.queue=operation;return operation;}
+  dispatch(method,payload){const operation=this.queue.catch(()=>{}).then(()=>method==='read'?this.read(payload.bindingId,payload.names??null):method==='metadata'?this.writeMetadata(payload.bindingId,payload.metadata):method==='create'?this.create(payload.bindingId,payload.name):this.write(payload.bindingId,payload.operations));this.queue=operation;return operation;}
 }
 module.exports={ScrivenerStore,validName};

@@ -19,7 +19,7 @@ let sourceSaveTimer,saveTimer,toastTimer,writeQueue=Promise.resolve(),persistedR
 let lastDocumentText='',noteSelection=null,pastePending=false,midnightTimer;
 const writingStats=createWritingStats();
 let composing=false;
-let wholeManuscript=false,fileSaveQueue=Promise.resolve(),navigationQueue=Promise.resolve();
+let wholeManuscript=false,fileSaveQueue=Promise.resolve(),navigationQueue=Promise.resolve(),fileSavePending=false;
 const editor=new WritingEditor($('#editor'),text=>{if(!project || locked || !scrivener.canEdit(project.activeFile))return;const file=project.files[project.activeFile];if(file && file.text!==text){const next=editor.documentText();rebaseNotes(project.notes,file.id,lastDocumentText,next);lastDocumentText=next;noteSelection=null;writingStats.recordEdit(project,file.id,file.text,text);file.text=text;change(false);notesPanel.render();}});
 const notesPanel=new NotesPanel({app:$('#app'),workspace:$('.workspace'),panel:$('#notes-panel'),list:$('#notes-list'),separator:$('#notes-resizer'),toggle:$('#notes-toggle'),getProject:()=>project,getSettings:()=>settings,savePreferences:()=>saveSettings(),isLocked:()=>locked,report});
 const focusMode=createFocusMode({app:$('#app'),editor:editor.element,button:$('#focus-button'),chrome:$('#editor-chrome'),edge:$('#focus-reveal'),notify:toast});
@@ -56,9 +56,12 @@ async function persist(){
 window.atramentFlush=async()=>{clearTimeout(sourceSaveTimer);clearTimeout(saveTimer);await fileSaveQueue.catch(()=>{});await scrivener.idle();if(project&&!locked){if(scrivener.ready)await scrivener.save({automatic:true});const error=await persist();if(error)throw error;}};
 function saveOnFileChange(){
   clearTimeout(sourceSaveTimer);
+  // Coalesce rapid navigation. Read the latest model when the queued save starts.
+  if(fileSavePending)return fileSaveQueue;
+  fileSavePending=true;
   const source=project;
   const operation=fileSaveQueue.catch(()=>{}).then(async()=>{
-    await scrivener.idle();if(project!==source)throw new Error(t('scrivener.stale'));
+    await scrivener.idle();fileSavePending=false;if(project!==source)throw new Error(t('scrivener.stale'));
     if(scrivener.ready)await scrivener.save({automatic:true});else{const error=await persist();if(error)throw error;}
   });
   fileSaveQueue=operation;return operation;
@@ -71,17 +74,25 @@ function activateManuscriptFile(id){
 }
 function navigate(action){const operation=navigationQueue.catch(()=>{}).then(action);navigationQueue=operation;return operation;}
 async function editManuscript(){return navigate(async()=>{
-  await saveOnFileChange();
+  saveOnFileChange().catch(report);
   if(!wholeManuscript){
     const files=manuscriptFiles(project);if(!files.length)return;
-    await scrivener.readFiles(files.map(file=>file.id));
     if(!files.some(file=>file.id===project.activeFile))project.activeFile=files[0].id;
   }
   wholeManuscript=!wholeManuscript;renderSidebar();renderDocument();
   $('#app').classList.remove('sidebar-open');
   if(wholeManuscript)editor.focusDocument(project.activeFile);else editor.element.focus({preventScroll:true});
-  await persist();
+  if(wholeManuscript)refreshOpenFiles(manuscriptFiles(project).map(file=>file.id));
+  scheduleLocalSave();
 });}
+function scheduleLocalSave(){clearTimeout(saveTimer);saveTimer=setTimeout(()=>persist().catch(report),300);}
+function refreshOpenFiles(ids){
+  const source=project,active=project.activeFile,whole=wholeManuscript,revision=project.revision;
+  const before=ids.map(id=>project.files[id]?.text);
+  scrivener.readFiles(ids).then(()=>{
+    if(project===source&&project.activeFile===active&&wholeManuscript===whole&&project.revision===revision&&ids.some((id,index)=>project.files[id]?.text!==before[index]))renderDocument();
+  }).catch(error=>{if(project===source&&project.activeFile===active&&wholeManuscript===whole&&project.revision===revision)renderDocument();report(error);});
+}
 window.atramentCloseLabels=()=>({question:t('native.confirmClose'),cancel:t('cancel'),save:t('native.saveAndClose'),saveFailed:t('native.saveFailed')});
 async function saveSettings(){await putState('settings',settings);applySettings();renderSync();}
 function applyProjectLanguage(){
@@ -248,7 +259,7 @@ function renderSync(){
   $('#network-badge').textContent=t('scrivener.localFiles');
 }
 function renderAll(){renderSidebar();renderDocument();renderSync();}
-async function openFile(id){return navigate(async()=>{if(!project.files[id])return;await saveOnFileChange();await scrivener.readFile(id);wholeManuscript=false;project.activeFile=id;renderSidebar();renderDocument();$('#app').classList.remove('sidebar-open');await persist();});}
+async function openFile(id){return navigate(()=>{if(!project.files[id])return;saveOnFileChange().catch(report);wholeManuscript=false;project.activeFile=id;renderSidebar();renderDocument();$('#app').classList.remove('sidebar-open');refreshOpenFiles([id]);scheduleLocalSave();});}
 
 function showDialog(title,body,submit){
   const dialog=$('#dialog');if(dialog.open)dialog.close();dialog.classList.remove('scrivener-dialog');$('#dialog-title').textContent=title;$('#dialog-body').innerHTML=body;dialog.showModal();
@@ -388,7 +399,7 @@ async function clipboard(cut){
 }
 document.addEventListener('click',async event=>{
   const button=event.target.closest('[data-action],[data-command]');if(!button || button.disabled || locked)return;
-  try{if(scrivener.busy)await scrivener.idle();if(!scrivener.ready&&!['scrivener-menu','scrivener-import','scrivener-import-local','scrivener-rebind','project','new-project','settings','backups','backup-download','close-dialog','sidebar','contrast','install','focus','focus-exit','zoom-in','zoom-out','zoom-reset','highlights'].includes(button.dataset.action)){await scrivener.openFolder();return;}if(button.dataset.command){if(scrivener.canEdit(project.activeFile))editor.command(button.dataset.command);}else if(actions[button.dataset.action])await actions[button.dataset.action](button);}catch(error){report(error);}
+  try{if(scrivener.blocking||scrivener.busy&&['scrivener-import','scrivener-import-local','scrivener-rebind','scrivener-sync','scrivener-map','scrivener-save','backup-restore'].includes(button.dataset.action))await scrivener.idle();if(!scrivener.ready&&!['scrivener-menu','scrivener-import','scrivener-import-local','scrivener-rebind','project','new-project','settings','backups','backup-download','close-dialog','sidebar','contrast','install','focus','focus-exit','zoom-in','zoom-out','zoom-reset','highlights'].includes(button.dataset.action)){await scrivener.openFolder();return;}if(button.dataset.command){if(scrivener.canEdit(project.activeFile))editor.command(button.dataset.command);}else if(actions[button.dataset.action])await actions[button.dataset.action](button);}catch(error){report(error);}
 });
 $('.toolbar').addEventListener('mousedown',event=>{if(event.target.closest('button'))event.preventDefault();});
 $('#notes-panel').addEventListener('mousedown',event=>{if(event.target.closest('[data-action="note-add"]'))event.preventDefault();});

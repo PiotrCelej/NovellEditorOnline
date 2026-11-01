@@ -12,7 +12,7 @@ let language=DEFAULT_LANGUAGE;
 const rendered=new Map();
 export const getLanguage=()=>language;
 export const locale=()=>locales[language];
-export function setLanguage(value){language=normalizeLanguage(value);document.documentElement.lang=language;}
+export function setLanguage(value){language=normalizeLanguage(value);if(typeof document!=='undefined')document.documentElement.lang=language;}
 export function t(key,parameters={}){
   const template=Object.hasOwn(catalogs[language],key)?catalogs[language][key]:Object.hasOwn(en,key)?en[key]:String(key);
   const result=template.replace(/\{(\w+)\}/g,(match,name)=>Object.hasOwn(parameters,name)?String(parameters[name]):match);

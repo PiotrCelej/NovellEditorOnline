@@ -117,14 +117,16 @@ def check_manuscript(browser,url):
     assert page.locator('#editor').inner_text()=='RTF whole mode edit'
     page.reload();page.wait_for_selector('#app[aria-busy="false"]')
     assert page.locator('#editor').inner_text()=='RTF whole mode edit'
-    # A failed source save blocks individual-file navigation and keeps the edit.
+    # A failed background save allows navigation and retains the pending edit.
     open_single(1);page.locator('#editor').fill('Keep pending edit after conflict')
     page.evaluate("writeManuscriptFile('Draft/2 Second.txt','External change during edit')")
     page.locator(f'[data-action=node-open][data-id="{entries[2]["nodeId"]}"]').click()
     page.wait_for_selector('#notice.error',state='visible')
-    assert page.locator('#document-title').inner_text()=='Custom 1'
+    assert page.locator('#document-title').inner_text()=='Custom 2'
+    open_single(1)
     assert page.locator('#editor').inner_text()=='Keep pending edit after conflict'
     assert source(entries[1]['name'])=='External change during edit'
+    page.wait_for_function("async()=>Object.values((await (await import('/static/storage.js')).getState('project')).files).some(file=>file.text==='Keep pending edit after conflict')")
     assert not errors,errors
     context.close()
     print('PASS whole manuscript tree order, separators, excluded files, TXT/RTF editing, file-local comments and immediate click/keyboard/mode/individual-file saves')
