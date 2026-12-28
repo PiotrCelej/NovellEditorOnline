@@ -6,12 +6,17 @@ export function structureNodes(project){
   return project.nodes.filter(node=>!excluded.has(node.id)).map(node=>node.parent===project.scrivener?.otherFolderId?{...node,parent:root}:node);
 }
 
-export function manuscriptFiles(project){
-  const children=new Map(),seen=new Set(),files=[];
-  for(const node of structureNodes(project)){const list=children.get(node.parent)||[];list.push(node);children.set(node.parent,list);}
+export function childrenByParent(nodes){
+  const children=new Map();
+  for(const node of nodes){const list=children.get(node.parent)||[];list.push(node);children.set(node.parent,list);}
+  return children;
+}
+
+export function manuscriptFiles(project,children=childrenByParent(structureNodes(project))){
+  const seen=new Set(),seenFiles=new Set(),files=[];
   const visit=parent=>{for(const node of children.get(parent)||[]){
     if(seen.has(node.id))continue;seen.add(node.id);
-    if(project.files[node.fileId]&&!files.some(file=>file.id===node.fileId))files.push(project.files[node.fileId]);
+    if(project.files[node.fileId]&&!seenFiles.has(node.fileId)){seenFiles.add(node.fileId);files.push(project.files[node.fileId]);}
     visit(node.id);
   }};
   visit(null);return files;

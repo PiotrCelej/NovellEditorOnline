@@ -7,6 +7,14 @@ def run_writing_stats_checks(browser, url, artifacts):
     page = context.new_page()
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
+    page.add_init_script("""window.showDirectoryPicker=async()=>{
+        const root=await navigator.storage.getDirectory();
+        const folder=await root.getDirectoryHandle(window.folderName||'Statistics A',{create:true});
+        const draft=await folder.getDirectoryHandle('Draft',{create:true});
+        await draft.getFileHandle('1 Scene.txt',{create:true});
+        await folder.getDirectoryHandle('Notes',{create:true});
+        return folder;
+    };""")
     page.clock.install(time=datetime(2026, 10, 24, 21, 59, 50, tzinfo=timezone.utc))
     page.clock.pause_at(datetime(2026, 10, 24, 21, 59, 51, tzinfo=timezone.utc))
     page.goto(url)
@@ -23,19 +31,23 @@ def run_writing_stats_checks(browser, url, artifacts):
         p.files[id].text='jeden dwa';
         const root=p.nodes[0].id;
         p.nodes.push({id:'duplicate',parent:root,type:'scene',title:'Ignored scene title',fileId:id});
-        p.files.other={id:'other',name:'other.txt',title:'Ignored file title',text:'not a scene'};
-        p.nodes.push({id:'chapter-only',parent:root,type:'chapter',title:'Ignored chapter title',fileId:'other'});
+        p.files.chapter={id:'chapter',name:'chapter.txt',title:'Ignored file title',text:'chapter text'};
+        p.nodes.push({id:'chapter-only',parent:root,type:'chapter',title:'Ignored chapter title',fileId:'chapter'});
+        p.files.loose={id:'loose',name:'loose.txt',title:'Loose',text:'outside manuscript'};
         p.characters=[{id:'hero',name:'Ignored name',aliases:[],group:'main',description:'Ignored character description'}];
         p.places=[{id:'place',name:'Ignored place',aliases:[],description:'Ignored place description'}];
         p.whiteboard=[{id:'board',kind:'note',name:'board.txt',title:'Ignored board title',text:'Ignored general notes'}];
         p.notes=[{id:'note',fileId:id,text:'Ignored scene note',anchor:null,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()}];
-        assert(stats.total(p)===2,'Count only unique scene files');
+        assert(stats.total(p)===4,'Count each manuscript file once, including chapter text');
         const day=new Date(2026,9,24,23,59,0);
-        stats.recordEdit(p,'other','not a scene','not a scene plus more',day);
-        assert(Object.keys(p.writingStats.days).length===0,'Ignore edits outside scenes');
+        const chapterEdit=structuredClone(p);
+        stats.recordEdit(chapterEdit,'chapter','chapter text','chapter text plus more',day);
+        assert(chapterEdit.writingStats.days['2026-10-24']===2,'Count chapter edits');
+        stats.recordEdit(p,'loose','outside manuscript','outside manuscript plus more',day);
+        assert(Object.keys(p.writingStats.days).length===0,'Ignore edits outside the manuscript');
         stats.recordEdit(p,id,'jeden dwa','jeden',day);p.files[id].text='jeden';
         assert(p.writingStats.days['2026-10-24']===-1,'Deleting older words can be negative');
-        assert(stats.total(p)===1,'Total cache invalidated by edits');
+        assert(stats.total(p)===3,'Total cache invalidated by edits');
         stats.recordEdit(p,id,'jeden','**jeden**',day);
         assert(p.writingStats.days['2026-10-24']===-1,'Formatting does not add words');
         stats.recordEdit(p,id,'jeden','jeden dwa',new Date(2026,9,25,0,0,0));
@@ -45,7 +57,7 @@ def run_writing_stats_checks(browser, url, artifacts):
         assert(untilMidnight(new Date(2026,9,25,0,0,0))===25*3600000,'Autumn DST day');
         p.files.second={id:'second',name:'second.txt',title:'Second scene',text:'trzy cztery piec'};
         p.nodes.push({id:'second-scene',parent:root,type:'scene',title:'Not counted',fileId:'second'});
-        assert(stats.total(p)===4,'Total includes inactive scenes');
+        assert(stats.total(p)===6,'Total includes inactive scenes');
         p.writingStats.goal=500;
         const restored=fromEntries(await readZip(new File([createZip(projectEntries(p))],'stats.zip')));
         assert(JSON.stringify(restored.writingStats)===JSON.stringify(p.writingStats),'Project manifest and ZIP preserve goal/history');
@@ -56,14 +68,16 @@ def run_writing_stats_checks(browser, url, artifacts):
             try{validateProject(bad);}catch{rejected=true;}assert(rejected,'Reject malformed statistics');
         }
         assert(newProject('Other').writingStats.days['2026-10-24']===undefined,'Isolated new project');
-        const {putState}=await import('/static/storage.js');
-        await window.atramentFlush();
-        const fixture=newProject('Dzienna próba');
-        window.statsFixtureId=fixture.id;
-        await putState('project',fixture);return checks;
+        return checks;
     }''')
-    page.reload()
-    page.wait_for_selector('#app[aria-busy="false"]')
+
+    def open_project():
+        page.locator('[data-action="scrivener-import"]').click()
+        page.locator('.scrivener-role').first.select_option('scene')
+        page.locator('#dialog button[type="submit"]').click()
+        page.wait_for_selector('#dialog', state='hidden')
+
+    open_project()
     assert page.locator('#writing-daily').inner_text() == '0/N'
     assert page.locator('#writing-total').inner_text() == '(0)'
     page.locator('#writing-progress').click()
@@ -115,17 +129,13 @@ def run_writing_stats_checks(browser, url, artifacts):
     page.screenshot(path=str(artifacts / 'writing-statistics-mobile.png'), full_page=True, animations='disabled')
     page.set_viewport_size({'width': 1440, 'height': 1000})
     page.clock.run_for(300)
-    page.locator('[data-action="file-settings"]').click()
-    page.locator('[data-action="file-delete"]').click()
-    page.locator('#dialog [type="submit"]').click()
-    page.wait_for_function("()=>!document.querySelector('#dialog').open")
+    page.locator('#editor').press('Control+a')
+    page.keyboard.press('Backspace')
     assert page.locator('#writing-daily').inner_text() == '-80/N'
     assert page.locator('#writing-total').inner_text() == '(0)'
-    page.locator('[data-action="project"]').click()
-    page.locator('[data-action="new-project"]').click()
-    page.locator('[name="title"]').fill('Drugi projekt')
-    page.locator('#dialog [type="submit"]').click()
-    page.wait_for_function("()=>!document.querySelector('#dialog').open")
+    page.evaluate("window.folderName='Statistics B'")
+    page.locator('[data-action="scrivener-menu"]').click()
+    open_project()
     assert page.locator('#writing-daily').inner_text() == '0/N'
     assert page.locator('#writing-total').inner_text() == '(0)'
     assert not errors, errors

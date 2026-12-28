@@ -19,11 +19,17 @@ Obsługiwane są TXT oraz tekstowy RTF, bezpośrednio w katalogu głównym, `Dra
 
 Przy pierwszym otwarciu nadaj nazwę projektowi i przypisz pliki do gałęzi Atramentu. Dostępne role to część, rozdział, katalog, scena, katalog postaci, postać, katalog miejsc, miejsce i notatka Whiteboard. Rodzic może być innym plikiem z listy, również dalszym, albo istniejącym elementem projektu. Cykle są odrzucane. Przycisk propozycji typów jest opcjonalny.
 
+Na węższym ekranie formularz umieszcza pola typu, tytułu i rodzica pod nazwą każdego pliku. Listę źródeł przewijasz w pionie, a przyciski zatwierdzenia pozostają pod listą.
+
 Po wybraniu aktu lub rozdziału kolejne sceny automatycznie otrzymują go jako rodzica. Nowy rozdział jest domyślnie przypisywany do ostatniego aktu. Ręczny wybór aktu lub rozdziału w polu rodzica wyznacza domyślne przypisanie następnych plików. Ręcznie ustawieni rodzice, także główny poziom, pozostają zachowani.
 
 Pliki bez przypisanej roli trafiają do sekcji **Inne**, na tym samym poziomie panelu bocznego co Struktura, Pliki, Bohaterowie, Miejsca i Whiteboard. Nie pojawiają się dodatkowo w Strukturze ani w Plikach. Można je czytać, ale edycja, wklejanie, wycinanie i formatowanie są zablokowane. Nie ma opcji „Pomiń”.
 
 **Scrivener → Zmień mapowanie plików…** pozwala zmienić przypisanie wszystkich plików, także tych już przypisanych. Formularz pokazuje aktualne role, tytuły i rodziców. Można zmienić rolę, przenieść plik do innej gałęzi lub do Inne; pozostałe przypisania zachowują swoje ustawienia. Dzieci spoza formularza, których kontener zmienia rolę, trafiają do najbliższego pasującego rodzica. Przed zmianą mapowania aplikacja zapisuje bieżące edycje tekstów, a przed zatwierdzeniem zachowuje kopię projektu w historii.
+
+Przy otwieraniu, ponownym wczytywaniu i zmianie mapowania aplikacja uzgadnia przypisania z aktualną listą plików. Zmiana nazwy zachowuje przypisanie, tytuł w Atramencie, komentarze i położenie w drzewie, jeśli plik można jednoznacznie rozpoznać po numerze Scrivenera w nawiasach, np. `[20]`. Dla plików bez numeru rozpoznawanie wymaga niepustej treści, unikalnej w obu zestawach. Nie są zgadywane przypisania na podstawie kolejności ani pustej treści.
+
+Odwołania do brakujących źródeł są usuwane wraz z ich elementami i nie pozostawiają pustych kopii w drzewie. Zachowane dzieci usuniętego kontenera przechodzą do najbliższego istniejącego przodka, a nowe pliki można przypisać do istniejących gałęzi. Przed zmianą istniejących mapowań powstaje kopia projektu w historii; pliki źródłowe na dysku nie są usuwane. Anulowanie formularza zmiany mapowania zachowuje dotychczasowe przypisania.
 
 ## Przenośne mapowania
 
@@ -39,9 +45,17 @@ Przycisk **Edytuj całość**, obok menu **Scrivener**, otwiera wszystkie pliki 
 
 Zmiana edytowanego pliku uruchamia zapis oczekujących zmian do źródeł Scrivenera w tle. Można od razu przejść do kolejnego pliku i dalej pisać. Szybkie przełączenia łączą oczekujące zapisy, a edycje wykonane podczas zapisu trafiają do kolejnego zapisu. W widoku całości zapis uruchamia również przejście kursorem do innego pliku, kliknięciem lub strzałkami. Granice plików są zachowane; separator nie trafia do zapisywanych tekstów. Komentarze i formatowanie dotyczą pliku, w którym znajduje się kursor.
 
+Na tablecie z Androidem Atrament skraca nagłówki, gdy klawiatura zajmuje część ekranu. Dotknij innej sceny w drzewie, aby do niej przejść. Po zatwierdzeniu bieżącego słowa możesz też przejść do edytowalnej sceny i dalej pisać z otwartą klawiaturą. Przy małej wysokości okna pasek formatowania przewijasz w bok.
+
+Cel dzienny oraz wynik pisania należą do otwartego projektu. Licznik uwzględnia słowa dodane minus usunięte w tekstach Struktury, także w aktach, rozdziałach i folderach. Wynik zmienia się według lokalnej daty urządzenia. Import istniejących tekstów zwiększa liczbę słów rękopisu, a wynik dnia zwiększa dopiero pisanie. Opisy postaci i miejsc, notatki oraz pliki z sekcji Inne są wyłączone ze statystyki.
+
+Jedno naciśnięcie Enter wstawia jeden nowy wiersz do TXT lub jeden akapit do RTF. Dwukrotny Enter pozwala zostawić pusty wiersz. Zapis i ponowne otwarcie zachowują liczbę wstawionych nowych wierszy.
+
 Domyślny język interfejsu to angielski. Zmiana w **Settings → Language / Ustawienia → Język** jest zapamiętywana od razu. Dla otwartego projektu zapisuje się w `Notes/atrament.json`, w polu `project.settings.language`. Każdy projekt może mieć własny język; przy ponownym otwarciu lub przeniesieniu katalogu na inne urządzenie ustawienie projektu ma pierwszeństwo przed ustawieniem urządzenia. Wybór dokonany przed otwarciem projektu jest zapamiętywany na urządzeniu.
 
 Otwarcie katalogu i uruchomienie ostatniego projektu wczytuje aktualną treść z dysku. Przy przełączaniu pliku aplikacja od razu pokazuje zapamiętaną treść i odświeża ją z dysku w tle, jeżeli nie ma oczekujących edycji. Rozpoczęcie pisania chroni edycję przed nadpisaniem opóźnionym odczytem. Odczyt obejmuje również opisy postaci, miejsc, katalogów i notatek Whiteboard. Zmiany wykonane poza Atramentem nie wymagają akceptacji ani wyboru różnic. Ręczne ponowne wczytanie całego katalogu jest dostępne w menu Scrivener.
+
+Gdy użyjesz polecenia otwarcia katalogu, Atrament zapisze oczekujące edycje w bieżącym projekcie przed otwarciem systemowego okna wyboru. Na Androidzie przy odświeżaniu i zapisie pojedynczych źródeł aplikacja sprawdza wskazane pliki. Limity całego katalogu obowiązują przy jego otwarciu i ponownym wczytaniu.
 
 **Zapisz**, **Ctrl+S**, autozapis po przerwie w edycji oraz zapis przy zamykaniu aktualizują pliki źródłowe Scrivenera. Zapis nie otwiera podglądu różnic. Nazwy i lokalizacje istniejących plików pozostają zachowane. Nowe teksty, sceny, opisy kart i notatki dodane w otwartym projekcie otrzymują własne pliki TXT w `Draft` lub `Notes`, z unikalną nazwą i zapamiętanym mapowaniem. Załączniki i komentarze pozostają w danych dodatkowych Atramentu.
 

@@ -38,7 +38,7 @@ def main():
     assert 'Verified using v3 scheme (APK Signature Scheme v3): true' in verification
     assert 'a83127f0c7908e5364acdeb92d795a6d57356377bf337fd327621ddb207b9873' in verification,'Unexpected signing certificate'
     badging=subprocess.check_output([str(tools/'android-sdk/build-tools/35.0.0/aapt2.exe'),'dump','badging',str(files['android'])],text=True)
-    assert "versionCode='6'" in badging and "versionName='2.0.0'" in badging
+    assert "versionCode='7'" in badging and "versionName='2.0.1'" in badging
     assert 'android.permission.INTERNET' not in badging and 'android.permission.ACCESS_NETWORK_STATE' not in badging
     results=[]
     for platform,file in files.items():
@@ -48,7 +48,7 @@ def main():
         digest=hasher.hexdigest()
         (file.parent/'SHA256SUMS.txt').write_text(digest+'  '+file.name+'\n',encoding='ascii')
         results.append({'platform':platform,'file':str(file.relative_to(ROOT)),'bytes':file.stat().st_size,'sha256':digest})
-    report={'status':'PASS','version':'2.0.0','checks':['Windows PE, current native host and matching web assets','Android DEX, version 2.0.0 (6), current web assets, no Google Play services or network permission','APK v2/v3 signature and original local signing certificate','Removed Drive/OAuth and standalone-project modules absent from both packages'],
+    report={'status':'PASS','version':'2.0.0','androidVersion':'2.0.1','checks':['Windows PE, current native host and matching web assets','Android DEX, version 2.0.1 (7), current web assets, no Google Play services or network permission','APK v2/v3 signature and original local signing certificate','Removed Drive/OAuth and standalone-project modules absent from both packages'],
             'artifacts':results,'runtimeTesting':{'windows':'native smoke with isolated profile and real synthetic source files','browser':'File System Access API, TXT/RTF, mapping, notes, archive, appearance and languages','android':'build, assets, manifest and signature validation; physical SAF picker not tested'}}
     (ROOT/'installers/BUILD-REPORT.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
     print(json.dumps(report,indent=2))

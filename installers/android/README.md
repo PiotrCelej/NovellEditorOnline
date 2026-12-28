@@ -10,7 +10,7 @@ Android 8.0+ (API 26), tablet o szerokości co najmniej 600 dp i aktualny Androi
 
 Przez USB można użyć `powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1` albo `sh install.sh`, po podłączeniu tabletu z włączonym debugowaniem USB. Skrypty używają `adb install -r`.
 
-APK ma wersję 2.0.0 i kod wersji 6. Jest podpisane lokalnym kluczem o odcisku SHA-1 `58:37:48:12:44:81:94:03:DF:3B:8A:E4:CB:B4:72:E5:D1:02:56:9B`, zgodnym z pakietami z 28 i 30 października 2026. Publiczny certyfikat jest w `CERTIFICATE.txt`.
+APK ma wersję 2.0.1 i kod wersji 7. Jest podpisane lokalnym kluczem o odcisku SHA-1 `58:37:48:12:44:81:94:03:DF:3B:8A:E4:CB:B4:72:E5:D1:02:56:9B`, zgodnym z pakietami z 28 i 30 października 2026. Publiczny certyfikat jest w `CERTIFICATE.txt`.
 
 Poprzednia kompilacja opisana w repozytorium z 29 października używała certyfikatu `5F:F0:BB:69:DD:F0:48:52:7F:98:1F:91:24:F2:5C:CA:3E:8A:93:BB`; takiej instalacji obecne APK nie zaktualizuje. Jej aktualizacja wymaga pakietu podpisanego jej kluczem. Przed ewentualnym odinstalowaniem wykonaj eksport danych, ponieważ odinstalowanie usuwa prywatną historię i ustawienia.
 
@@ -24,4 +24,6 @@ Otwieranie czyta aktualny tekst z dysku bez pytania o akceptację zmian. **Zapis
 
 Aplikacja nie zawiera Google Drive ani tworzenia samodzielnych projektów. Eksport ZIP i załączniki korzystają z systemowego okna dokumentów. Starsze samodzielne projekty można pobrać z historii. Prywatna historia i kopie źródeł pozostają w danych aplikacji; wybrany katalog Scrivenera jest niezależny od tej pamięci.
 
-[Pełna instrukcja Scrivenera](../../docs/SCRIVENER.md). APK jest budowane i sprawdzane pod kątem podpisu; obsługę folderu przez konkretnego dostawcę SAF należy sprawdzić na fizycznym tablecie.
+APK ma zweryfikowany podpis. Test na emulatorze Nexus 7 z Androidem 15 obejmuje systemowy wybór folderu, mapowanie, zapis TXT i RTF, przełączanie scen z klawiaturą ekranową oraz ponowne otwarcie projektu.
+
+[Pełna instrukcja Scrivenera](../../docs/SCRIVENER.md) · [Konfiguracja testu Androida](../../native/README.md#testy-tabletu-z-androidem)

@@ -2,28 +2,34 @@
   "status": "PASS",
   "version": "2.0.0",
   "checks": [
-    "Windows PE, current native host and matching web assets",
-    "Android DEX, version 2.0.0 (6), current web assets, no Google Play services or network permission",
+    "Android DEX, version 2.0.1 (7), current web assets and aligned APK",
     "APK v2/v3 signature and original local signing certificate",
-    "Removed Drive/OAuth and standalone-project modules absent from both packages"
+    "Android 15 SAF, separate daily goals, exact TXT and RTF paragraphs and restart",
+    "Windows artifact below is retained from the prior build report"
   ],
   "artifacts": [
     {
       "platform": "windows",
       "file": "installers\\windows\\Atrament-Windows-x64.zip",
-      "bytes": 166946503,
-      "sha256": "12e1d8d3e145e48b8fbaf83edd296145f30bf021952fc554243e729ca46cf5f3"
+      "bytes": 166947888,
+      "sha256": "2a1e8519089dd7e2005bf00c735a4cbeac68a6b336b6984d29033bfcc688cb1d"
     },
     {
       "platform": "android",
       "file": "installers\\android\\Atrament-Android-tablet.apk",
-      "bytes": 162830,
-      "sha256": "eff98dec5cdc736acf602fb0bf49cd0b3d438172f0c190cdfe1a507f8ff1be6c"
+      "bytes": 171099,
+      "sha256": "5e99064412a5e114aa5ebe1b5497bdf9774d452fde391e9701ccd7195e65a265",
+      "version": "2.0.1",
+      "versionCode": 7
     }
   ],
   "runtimeTesting": {
-    "windows": "native smoke with isolated profile and real synthetic source files",
-    "browser": "File System Access API, TXT/RTF, mapping, notes, archive, appearance and languages",
-    "android": "build, assets, manifest and signature validation; physical SAF picker not tested"
-  }
+    "windows": "Prior native smoke on staged Windows assets and synthetic files",
+    "browser": "Scrivener UI and sources, writing goals, exact newlines, paragraphs, notes, undo/redo, languages and project isolation",
+    "android": "Android 15 Nexus 7 emulator. Real SAF source bytes, separate project goals, scene/chapter/folder text, hardware Enter before compositionend, LatinIME Enter, TXT/RTF and restart"
+  },
+  "androidVersion": "2.0.1",
+  "checkedPlatforms": [
+    "android"
+  ]
 }

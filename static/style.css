@@ -114,6 +114,33 @@ dialog{border:1px solid #dfe3d6;border-radius:12px;padding:0;width:min(560px,cal
 
 .scrivener-source-preview{white-space:pre-wrap;max-height:220px;overflow:auto;max-width:420px;font:13px/1.5 monospace}.research-folder{padding-left:10px;margin:4px 0}.research-folder>summary{cursor:pointer}.research-folder>summary button{font-size:max(var(--ui-min-font-size,0px),12px);text-align:left}
 
+.scrivener-dialog[open]{display:flex;flex-direction:column}
+.scrivener-dialog #dialog-body{display:flex;flex-direction:column;min-height:0;overflow:auto}
+.scrivener-dialog .form-stack{min-height:0;gap:12px}
+.scrivener-dialog .form-stack>p{margin:0;font-size:13px;line-height:1.4}
+.scrivener-dialog .form-error:empty{display:none}
+.scrivener-table{min-height:min(160px,35dvh)}
+.scrivener-table table{table-layout:fixed}
+.scrivener-table th:first-child{width:32%}
+.scrivener-table th{position:sticky;top:0;background:var(--surface)}
+.scrivener-table summary{cursor:pointer;padding:6px 0}
+.scrivener-table input,.scrivener-table select{min-width:0;min-height:38px}
+@media(max-width:820px){
+  .scrivener-dialog .dialog-header{padding:14px 18px}
+  .scrivener-dialog #dialog-body{padding:14px 18px}
+  .scrivener-table table,.scrivener-table tbody{display:block;min-width:0}
+  .scrivener-table thead{display:none}
+  .scrivener-table tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:12px 2px;border-bottom:1px solid var(--line)}
+  .scrivener-table td{display:block;min-width:0;border:0;padding:0}
+  .scrivener-table td:first-child{grid-column:1/-1;min-width:0;font-size:14px}
+  .scrivener-table td[data-label]::before{content:attr(data-label);display:block;margin-bottom:4px;font-weight:600}
+  .scrivener-table input,.scrivener-table select{min-height:44px;font-size:14px}
+  .scrivener-table small,.scrivener-table details{font-size:12px}
+}
+@media(max-width:520px){
+  .scrivener-table tr{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .scrivener-table td:last-child{grid-column:1/-1}
+}
 .scrivener-controls [aria-pressed=true]{color:var(--green);background:var(--green-light);border-radius:4px}
 .editor.manuscript-editor{min-height:390px}
 .manuscript-file{min-height:2em;outline:none}
@@ -176,3 +203,29 @@ dialog{border:1px solid #dfe3d6;border-radius:12px;padding:0;width:min(560px,cal
 #dialog-operation-progress{padding-left:27px;padding-right:27px}
 @media(max-width:760px){.operation-progress{padding-left:16px;padding-right:16px}.operation-description{flex-wrap:wrap;gap:3px 12px}}
 @media(prefers-reduced-motion:reduce){.operation-progress progress:indeterminate{animation:none}}
+
+/* Android resizes the WebView above the keyboard. Keep the tree and text in view. */
+@media(min-width:600px) and (max-height:700px){
+  html[data-runtime="android"] .app-shell{min-height:0}
+  html[data-runtime="android"] :is(.brand,.project-card small,#project-subtitle,.search-box kbd,.paper-rule,#scene-label){display:none}
+  html[data-runtime="android"] .project-card{margin:8px 12px 4px;padding:6px 12px;min-height:42px}
+  html[data-runtime="android"] #project-name{margin:0}
+  html[data-runtime="android"] .search-box{margin:0 12px 4px;padding:0;min-height:38px}
+  html[data-runtime="android"] #search{flex:1;min-height:36px;font-size:13px}
+  html[data-runtime="android"] .scrivener-controls{display:grid;grid-template-columns:auto minmax(0,1fr);padding:0 12px 4px}
+  html[data-runtime="android"] .scrivener-controls button{justify-content:center;min-height:38px;padding:4px 8px;white-space:normal;border:1px solid var(--line);border-radius:5px;font-size:12px}
+  html[data-runtime="android"] .sidebar-bottom{min-height:40px;padding:0 12px}
+  html[data-runtime="android"] .sidebar-bottom button{min-height:38px}
+  html[data-runtime="android"] .workspace-header{height:48px;min-height:48px;padding-block:5px}
+  html[data-runtime="android"] .toolbar{flex-wrap:nowrap;overflow-x:auto;min-height:46px;padding:4px 8px}
+  html[data-runtime="android"] .toolbar :is(.tool-group,button,select){min-height:36px}
+  html[data-runtime="android"] .toolbar button{min-width:36px}
+  html[data-runtime="android"] .document-scroll{padding:9px 10px 12px}
+  html[data-runtime="android"] .document-heading{align-items:center;margin-bottom:8px;padding:0 6px}
+  html[data-runtime="android"] .document-heading>div:first-child{min-width:0}
+  html[data-runtime="android"] .document-heading h1{font-size:20px;margin:0 0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  html[data-runtime="android"] .document-heading p{font-size:11px;line-height:1.35;overflow-wrap:anywhere}
+  html[data-runtime="android"] .document-actions{margin-top:0}
+  html[data-runtime="android"] .paper{padding-top:12px}
+  html[data-runtime="android"] .editor{min-height:calc(100dvh - 190px)}
+}

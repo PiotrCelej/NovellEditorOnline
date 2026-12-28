@@ -57,7 +57,7 @@ function rtfSceneText(file){
   const cached=rtfTextCache.get(file);if(cached?.markdown===file.text)return cached.text;
   const root=document.createElement('div');root.innerHTML=markdownToHTML(file.text);
   const text=node=>node.nodeType===Node.TEXT_NODE?node.textContent:node.nodeName==='BR'?'\n':[...node.childNodes].map(text).join('');
-  const result=[...root.childNodes].map(text).join('\n\n');rtfTextCache.set(file,{markdown:file.text,text:result});return result;
+  const result=[...root.childNodes].map(node=>text(node).replace(/\n$/,'')).join('\n\n');rtfTextCache.set(file,{markdown:file.text,text:result});return result;
 }
 export function sourceText(project,entry){
   if(entry.role==='character'||entry.role==='place')return project[entry.role==='character'?'characters':'places'].find(item=>item.id===entry.nodeId)?.description??null;
@@ -79,6 +79,45 @@ export function allowedParent(role,parentRole){
   if(role==='character'||role==='characterFolder')return parentRole==='characterFolder';
   if(role==='place'||role==='placeFolder')return parentRole==='placeFolder';
   return false;
+}
+// Reconcile a complete directory snapshot before clearing missing text or adding sources.
+// Export order and titles chosen in Atrament are not source identities.
+export function reconcileScrivenerFiles(original,files){
+  const project=clone(original),entries=project.scrivener.entries,available=new Set(files.map(file=>file.name));
+  project.scrivener.version=2;for(const entry of entries)entry.format??='txt';
+  const missing=new Set(entries.filter(entry=>!available.has(entry.name))),used=new Set(entries.filter(entry=>available.has(entry.name)).map(entry=>entry.name));
+  function match(entryKey,fileKey){
+    if(!missing.size)return;
+    const left=new Map(),right=new Map();
+    for(const entry of entries){const key=entryKey(entry);if(key){const group=left.get(key)||[];group.push(entry);left.set(key,group);}}
+    for(const file of files){const key=fileKey(file);if(key){const group=right.get(key)||[];group.push(file);right.set(key,group);}}
+    for(const [key,group] of left){
+      const candidates=right.get(key),entry=group[0],file=candidates?.[0];
+      if(group.length!==1||candidates?.length!==1||!missing.has(entry)||used.has(file.name))continue;
+      entry.name=file.name;missing.delete(entry);used.add(file.name);
+    }
+  }
+  match(entry=>entry.name.toLocaleLowerCase('pl'),file=>file.name.toLocaleLowerCase('pl'));
+  // Scrivener's bracketed document number survives title and export-order changes.
+  const documentKey=name=>{const id=name.match(/\[(\d+)\]\.(txt|rtf)$/i)?.[1];return id?JSON.stringify([name.includes('/')?name.split('/')[0]:'',id]):null;};
+  match(entry=>documentKey(entry.name),file=>documentKey(file.name));
+  // Plain TXT/RTF renames have no document number: only use unique, nonempty content.
+  const textKey=(format,text)=>text?.trim()?JSON.stringify([format||'txt',normalText(text)]):null;
+  match(entry=>documentKey(entry.name)?null:textKey(entry.format,sourceText(original,entry)),file=>documentKey(file.name)?null:textKey(file.format,file.text));
+  if(missing.size){
+    const removed=new Set([...missing].map(entry=>entry.nodeId)),root=project.nodes.find(node=>node.type==='root').id;
+    for(const key of ['nodes','characters','places','researchFolders','whiteboard'])project[key]=project[key].filter(item=>!removed.has(item.id));
+    const oldNodes=new Map(original.nodes.map(node=>[node.id,node])),oldFolders=new Map(original.researchFolders.map(item=>[item.id,item]));
+    for(const node of project.nodes)while(removed.has(node.parent))node.parent=oldNodes.get(node.parent)?.parent||root;
+    const parentFor=parent=>{while(removed.has(parent))parent=oldFolders.get(parent)?.parent||null;return parent;};
+    for(const item of project.researchFolders)item.parent=parentFor(item.parent);
+    for(const kind of ['characters','places'])for(const card of project[kind])if(removed.has(card.folderId)){const parent=parentFor(card.folderId);if(parent)card.folderId=parent;else delete card.folderId;}
+    project.scrivener.entries=entries.filter(entry=>!missing.has(entry));
+    const retained=new Set([...project.nodes.map(node=>node.fileId),...project.scrivener.entries.map(entry=>entry.fileId)]);
+    for(const entry of missing)if(entry.fileId&&!retained.has(entry.fileId))delete project.files[entry.fileId];
+    project.notes=project.notes.filter(note=>project.files[note.fileId]);
+  }
+  return validateProject(project);
 }
 export function importScrivener(files,rows,title){
   if(typeof title!=='string'||!title.trim()||title.trim().length>200)throw new Error(t('title.required'));

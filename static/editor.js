@@ -3,8 +3,11 @@ import {escapeHTML,wordCount} from './model.js';
 // Deliberately small Markdown dialect: paragraphs, H1–H6, bold, italic and escapes.
 // Raw HTML is always text. Line breaks inside a paragraph remain line breaks.
 function inline(text){
+  if(!/[\\*_]/.test(text))return escapeHTML(text).replace(/\n/g,'<br>');
   const tokens=[];
   for(let i=0;i<text.length;){
+    const literal=text.slice(i).match(/^[^\\*_]+/);
+    if(literal){tokens.push({text:escapeHTML(literal[0]).replace(/\n/g,'<br>')});i+=literal[0].length;continue;}
     if(text[i]==='\\' && i+1<text.length){tokens.push({text:escapeHTML(text[i+1])});i+=2;continue;}
     const run=text.slice(i).match(/^(\*+|_+)/);
     if(run){
@@ -35,36 +38,96 @@ export function markdownToHTML(markdown){
   const blocks=markdown.replace(/\r\n?/g,'\n').split('\n\n');
   return blocks.map(block=>{
     const heading=block.match(/^(#{1,6}) (.*)$/s);
-    return heading?`<h${heading[1].length}>${inline(heading[2])}</h${heading[1].length}>`:`<p>${inline(block)||'<br>'}</p>`;
+    const text=heading?heading[2]:block;
+    // The final BR is the browser's empty-line placeholder. Keep a second BR
+    // for a real trailing newline so serialization can discard only the placeholder.
+    const content=inline(text)+(text.endsWith('\n')?'<br>':'')||'<br>';
+    return heading?`<h${heading[1].length}>${content}</h${heading[1].length}>`:`<p>${content}</p>`;
   }).join('');
 }
 const escapeMarkdown=text=>text.replace(/\\/g,'\\\\').replace(/([*_])/g,'\\$1').replace(/^(#{1,6}) /gm,'\\$1 ');
 export function htmlToMarkdown(root){
   const blocks=new Set(['P','DIV','H1','H2','H3','H4','H5','H6']);
-  function walk(node){
-    if(node.nodeType===Node.TEXT_NODE)return escapeMarkdown(node.textContent.replace(/\u00a0/g,' '));
+  function finalBreak(node){
+    let last=node.lastChild;
+    while(last?.lastChild)last=last.lastChild;
+    if(last?.nodeName==='BR')return last;
+    // With pre-wrap Chromium uses a separate LF text node for the placeholder.
+    // Ordinary imported text is rendered with BRs, and a text-only paste remains
+    // one node, so neither should lose its final newline here.
+    if(last?.nodeType===Node.TEXT_NODE&&last.textContent==='\n'){
+      let previous=last;
+      while(previous!==node&&!previous.previousSibling)previous=previous.parentNode;
+      previous=previous===node?null:previous.previousSibling;
+      while(previous?.lastChild)previous=previous.lastChild;
+      if(node!==root||previous?.nodeName==='BR'||previous?.textContent.endsWith('\n'))return last;
+    }
+    return null;
+  }
+  function formatted(content,marker){
+    // Whitespace around a selection belongs outside Markdown delimiters.
+    // In particular, a line break after bold text must remain a source newline.
+    return content.replace(/^(\s*)(\S[\s\S]*?)(\s*)$/,(_,before,text,after)=>before+marker+text+marker+after);
+  }
+  function walk(node,placeholder){
+    if(node.nodeType===Node.TEXT_NODE)return node===placeholder?'':escapeMarkdown(node.textContent.replace(/\u00a0/g,' '));
     if(node.nodeType!==Node.ELEMENT_NODE)return '';
-    if(node.tagName==='BR')return '\n';
-    let content=Array.from(node.childNodes,walk).join('');
-    if(/^(STRONG|B)$/.test(node.tagName) || Number.parseInt(node.style.fontWeight)>=600){return content.trim()?`**${content}**`:content;}
-    if(/^(EM|I)$/.test(node.tagName) || node.style.fontStyle==='italic'){return content.trim()?`*${content}*`:content;}
-    if(blocks.has(node.tagName)){
+    if(node.tagName==='BR')return node===placeholder?'':'\n';
+    const block=blocks.has(node.tagName);
+    if(block)placeholder=finalBreak(node);
+    let content=Array.from(node.childNodes,child=>walk(child,placeholder)).join('');
+    if(/^(STRONG|B)$/.test(node.tagName) || Number.parseInt(node.style.fontWeight)>=600)return formatted(content,'**');
+    if(/^(EM|I)$/.test(node.tagName) || node.style.fontStyle==='italic')return formatted(content,'*');
+    if(block){
       const heading=node.tagName.match(/^H([1-6])$/);
-      content=content.replace(/\n$/,'');
-      return `${heading?'#'.repeat(Number(heading[1]))+' ':''}${content}\n\n`;
+      const separator=node.tagName==='DIV'?'\n':'\n\n';
+      return `${heading?'#'.repeat(Number(heading[1]))+' ':''}${content}${separator}`;
     }
     return content;
   }
-  let result='',inlineContent='';
+  let result='',inlineContent='',lastSeparator='';
+  const placeholder=finalBreak(root);
   for(const node of root.childNodes){
     if(node.nodeType===Node.ELEMENT_NODE && blocks.has(node.tagName)){
-      if(inlineContent){result+=inlineContent+'\n\n';inlineContent='';}
-      result+=walk(node);
-    }else inlineContent+=walk(node);
+      lastSeparator=node.tagName==='DIV'?'\n':'\n\n';
+      if(inlineContent){
+        result+=inlineContent+'\n';
+        inlineContent='';
+      }
+      result+=walk(node,placeholder);
+    }else inlineContent+=walk(node,placeholder);
   }
-  return inlineContent?result+inlineContent:result.replace(/\n{2}$/,'');
+  if(inlineContent)return result+inlineContent;
+  return lastSeparator&&result.endsWith(lastSeparator)?result.slice(0,-lastSeparator.length):result;
 }
-export const plainText = markdown => {const node=document.createElement('div');node.innerHTML=markdownToHTML(markdown);return node.innerText||node.textContent;};
+// Use the same paragraph breaks and offsets for a disk snapshot and the live editor.
+function mapDocument(root){
+  let text='';
+  const positions=[],boundaries=new WeakMap();
+  function visit(node){
+    if(node.nodeType===Node.TEXT_NODE){
+      positions.push({node,start:text.length,end:text.length+node.length});
+      text+=node.textContent.replace(/\u00a0/g,' ');
+      return;
+    }
+    if(node.nodeType!==Node.ELEMENT_NODE)return;
+    const block=node!==root&&/^(P|DIV|H[1-6])$/.test(node.tagName);
+    if(block&&text&&!text.endsWith('\n'))text+='\n';
+    const offsets=[text.length];
+    if(node.tagName==='BR')text+='\n';
+    for(const child of node.childNodes){visit(child);offsets.push(text.length);}
+    boundaries.set(node,offsets);
+    if(block&&!text.endsWith('\n'))text+='\n';
+  }
+  visit(root);
+  return {text,positions,boundaries};
+}
+
+export function plainText(markdown){
+  const root=document.createElement('div');
+  root.innerHTML=markdownToHTML(markdown);
+  return mapDocument(root).text;
+}
 
 export function findMentions(text,characters,places){
   const candidates=[];
@@ -74,7 +137,9 @@ export function findMentions(text,characters,places){
         const pattern=alias.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
         const regex=new RegExp(pattern,'giu');let match;
         while((match=regex.exec(text))){
-          const before=Array.from(text.slice(0,match.index)).at(-1)||'',after=Array.from(text.slice(match.index+match[0].length))[0]||'';
+          // A neighbouring Unicode code point occupies at most two UTF-16 units.
+          const before=Array.from(text.slice(Math.max(0,match.index-2),match.index)).at(-1)||'';
+          const after=Array.from(text.slice(regex.lastIndex,regex.lastIndex+2))[0]||'';
           if(/[\p{L}\p{N}\p{M}_]/u.test(before)||/[\p{L}\p{N}\p{M}_]/u.test(after))continue;
           candidates.push({start:match.index,end:match.index+match[0].length,kind,id:entity.id});
         }
@@ -92,18 +157,73 @@ export class WritingEditor{
     this.element=element;this.onChange=onChange;this.composing=false;this.characters=[];this.places=[];this.enabled=true;
     element.addEventListener('input',event=>{this.activateTarget(event.target);if(!this.composing)this.changed();});
     element.addEventListener('focusin',event=>this.activateTarget(event.target));
-    element.addEventListener('beforeinput',event=>{if(this.documents&&!this.selectionInDocument())event.preventDefault();});
+    element.addEventListener('beforeinput',event=>{
+      this.activateTarget(event.target);
+      if(this.documents&&!this.selectionInDocument()){event.preventDefault();return;}
+      // Android may finish an IME word only after the paragraph request.
+      // A non-composing beforeinput already requests a real source newline.
+      if(event.inputType==='insertParagraph'&&event.cancelable&&!event.isComposing)this.insertParagraph(event);
+    });
     element.addEventListener('compositionstart',()=>this.composing=true);
     element.addEventListener('compositionend',()=>{this.composing=false;this.changed();});
-    element.addEventListener('paste',event=>{event.preventDefault();if(this.documents&&!this.selectionInDocument())return;const text=event.clipboardData.getData('text/plain');document.execCommand('insertText',false,text);});
+    element.addEventListener('paste',event=>{event.preventDefault();if(this.documents&&!this.selectionInDocument())return;this.insertPlainText(event.clipboardData.getData('text/plain'));});
     element.addEventListener('drop',event=>{event.preventDefault();});
     element.addEventListener('keydown',event=>{if(this.moveBetweenDocuments(event))return;if(event.key==='Tab'){event.preventDefault();if(!this.documents||this.selectionInDocument())document.execCommand('insertText',false,'    ');}});
   }
   get root(){return this.activeDocument||this.element;}
+  insertParagraph(event){
+    const selection=getSelection();
+    if(!this.root.isContentEditable||!this.selectionInDocument())return;
+    const range=selection.getRangeAt(0);
+    let previousBreak=null,breakOffset=null,block=this.root;
+    if(range.collapsed){
+      let node=range.startContainer;
+      const element=node.nodeType===Node.ELEMENT_NODE?node:node.parentElement;
+      const candidate=element.closest('p,div,h1,h2,h3,h4,h5,h6');
+      block=candidate&&this.root.contains(candidate)?candidate:this.root;
+      // Only an empty line in the same paragraph can start a new paragraph.
+      if(node.nodeType===Node.TEXT_NODE&&range.startOffset){
+        if(node.textContent[range.startOffset-1]==='\n'){previousBreak=node;breakOffset=range.startOffset-1;}
+      }else{
+        if(node.nodeType===Node.ELEMENT_NODE&&range.startOffset)node=node.childNodes[range.startOffset-1];
+        else{
+          while(node!==block&&!node.previousSibling)node=node.parentNode;
+          node=node===block?null:node.previousSibling;
+        }
+        if(node){
+          while(node.lastChild)node=node.lastChild;
+          if(node.nodeName==='BR')previousBreak=node;
+          else if(node.nodeType===Node.TEXT_NODE&&node.textContent.endsWith('\n')){previousBreak=node;breakOffset=node.length-1;}
+        }
+      }
+    }
+    event.preventDefault();
+    // One Enter is one source newline. A second Enter replaces the preceding
+    // line break with a paragraph boundary, keeping formatting and native undo.
+    if(previousBreak){
+      if(breakOffset===null)range.setStartBefore(previousBreak);else range.setStart(previousBreak,breakOffset);
+      selection.removeAllRanges();selection.addRange(range);
+    }
+    if(document.execCommand(previousBreak?'insertParagraph':'insertLineBreak')){
+      // Native pasted lines use DIVs with a single newline. When an empty line
+      // becomes an explicit paragraph, only its preceding boundary becomes two.
+      if(previousBreak&&block!==this.root&&block.nodeName==='DIV'&&block.isConnected){
+        const after=selection.getRangeAt(0).cloneRange(),before=document.createRange();
+        before.selectNodeContents(block);before.collapse(true);
+        selection.removeAllRanges();selection.addRange(before);
+        document.execCommand('formatBlock',false,'p');
+        selection.removeAllRanges();selection.addRange(after);
+      }
+      this.changed();
+    }
+  }
   load(text){this.documents=null;this.activeDocument=null;this.onActivate=null;this.savedRange=null;this.clearHighlights();this.element.classList.remove('manuscript-editor');this.element.innerHTML=markdownToHTML(text);this.refreshHighlights();}
   loadDocuments(files,activeId,canEdit,onActivate){
     this.savedRange=null;this.clearHighlights();this.element.contentEditable='false';this.element.classList.add('manuscript-editor');
-    this.element.innerHTML=files.map((file,index)=>`${index?'<hr class="manuscript-divider" contenteditable="false" aria-hidden="true">':''}<section class="manuscript-file" data-file-id="${escapeHTML(file.id)}" contenteditable="${canEdit(file.id)}" role="textbox" aria-label="${escapeHTML(file.title)}" aria-multiline="true" tabindex="0">${markdownToHTML(file.text)||'<p><br></p>'}</section>`).join('');
+    this.element.innerHTML=files.map((file,index)=>{
+      const editable=canEdit(file.id),divider=index?'<hr class="manuscript-divider" contenteditable="false" aria-hidden="true">':'';
+      return `${divider}<section class="manuscript-file" data-file-id="${escapeHTML(file.id)}" contenteditable="${editable}" role="textbox" aria-label="${escapeHTML(file.title)}" aria-multiline="true" aria-readonly="${!editable}" tabindex="0">${markdownToHTML(file.text)||'<p><br></p>'}</section>`;
+    }).join('');
     this.documents=[...this.element.querySelectorAll('.manuscript-file')];this.onActivate=onActivate;
     this.activeDocument=this.documents.find(element=>element.dataset.fileId===activeId)||this.documents[0]||null;
     this.refreshHighlights();
@@ -154,26 +274,27 @@ export class WritingEditor{
     if(range&&(!range.startContainer.isConnected||!range.endContainer.isConnected||!this.root.contains(range.startContainer)||!this.root.contains(range.endContainer)))return false;
     if(!range){range=document.createRange();range.selectNodeContents(this.root);range.collapse(false);}
     this.root.focus({preventScroll:true});const selection=getSelection();selection.removeAllRanges();selection.addRange(range);
-    // Keep native insertion, formatting inheritance and a single undo operation.
-    const inserted=document.execCommand('insertText',false,text.replace(/\r\n?/g,'\n'));
-    if(inserted){this.captureRange();this.changed();}return inserted;
+    text=text.replace(/\r\n?/g,'\n');
+    let inserted;
+    if(text.includes('\n')){
+      // Native insertText creates paragraph elements for pasted newlines.
+      // BRs preserve the exact plain-text line endings in one undo operation.
+      const tail=range.cloneRange(),remaining=document.createElement('div');
+      tail.selectNodeContents(this.root);tail.setStart(range.endContainer,range.endOffset);
+      remaining.append(tail.cloneContents());
+      const placeholder=text.endsWith('\n')&&!htmlToMarkdown(remaining);
+      const html=escapeHTML(text).replace(/\n/g,'<br>')+(placeholder?'<br>':'');
+      inserted=document.execCommand('insertHTML',false,html);
+      if(inserted&&placeholder){
+        let last=this.root.lastChild;while(last?.lastChild)last=last.lastChild;
+        if(last?.nodeName==='BR'){const caret=document.createRange();caret.setStartBefore(last);caret.collapse(true);selection.removeAllRanges();selection.addRange(caret);}
+      }
+    }else inserted=document.execCommand('insertText',false,text);
+    if(inserted){this.captureRange();this.changed();}
+    return inserted;
   }
   // Stable, visible-text offsets for annotations, independent of Markdown markers.
-  documentMap(){
-    let text='';const positions=[],boundaries=new WeakMap();
-    const visit=node=>{
-      if(node.nodeType===Node.TEXT_NODE){positions.push({node,start:text.length,end:text.length+node.length});text+=node.textContent.replace(/\u00a0/g,' ');return;}
-      if(node.nodeType!==Node.ELEMENT_NODE)return;
-      const block=node!==this.root && /^(P|DIV|H[1-6])$/.test(node.tagName);
-      if(block&&text&&!text.endsWith('\n'))text+='\n';
-      const offsets=[text.length];
-      if(node.tagName==='BR')text+='\n';
-      for(const child of node.childNodes){visit(child);offsets.push(text.length);}
-      boundaries.set(node,offsets);
-      if(block&&!text.endsWith('\n'))text+='\n';
-    };
-    visit(this.root);return {text,positions,boundaries};
-  }
+  documentMap(){return mapDocument(this.root);}
   documentText(){return this.documentMap().text;}
   selectedAnchor(){
     const selection=getSelection();if(!selection.rangeCount||selection.isCollapsed)return null;
@@ -213,7 +334,7 @@ export class WritingEditor{
   refreshHighlights(){
     if(this.composing)return;
     this.clearHighlights();
-    if(!this.enabled){this.removeFallback();return;}
+    if(!this.enabled||!this.characters.length&&!this.places.length){this.removeFallback();return;}
     if(CSS.highlights && window.Highlight){
       this.removeFallback();
       const highlights={character:new Highlight(),place:new Highlight()};
@@ -240,7 +361,7 @@ export class WritingEditor{
   }
   removeFallback(){
     if(!this.element.querySelector('mark[data-mention]'))return;
-    const saved=this.selectionOffsets();for(const mark of this.element.querySelectorAll('mark[data-mention]'))mark.replaceWith(...mark.childNodes);this.element.normalize();this.restoreOffsets(saved);
+    const saved=this.selectionOffsets();for(const mark of this.element.querySelectorAll('mark[data-mention]'))mark.replaceWith(...mark.childNodes);this.restoreOffsets(saved);
   }
   fallbackHighlights(){
     const saved=this.selectionOffsets();this.removeFallback();

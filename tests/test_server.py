@@ -39,7 +39,7 @@ class ServerTests(unittest.TestCase):
                 self.assertEqual(self.get(path)[0].status, 404)
 
     def test_offline_shell_assets_exist(self):
-        for path in ['/static/whiteboard.js', '/static/scrivener.js', '/static/scrivener-ui.js', '/static/operation-progress.js', '/static/locales/de.js', '/static/locales/fr.js', '/static/locales/es.js']:
+        for path in ['/static/whiteboard.js', '/static/scrivener.js', '/static/scrivener-ui.js', '/static/operation-progress.js', '/static/locales/de.js', '/static/locales/fr.js', '/static/locales/es.js', '/static/background.js', '/static/save-worker.js', '/static/save-tasks.js']:
             with self.subTest(path=path):
                 self.assertEqual(self.get(path)[0].status, 200)
         for path in ['/sw.js', '/manifest.webmanifest', '/static/app.js', '/static/model.js', '/static/editor.js', '/static/storage.js', '/static/archive.js', '/static/i18n.js', '/static/focus.js', '/static/notes.js', '/static/locales/pl.js', '/static/locales/en.js', '/static/style.css', '/static/icon.svg', '/static/icon-192.png', '/static/icon-512.png']:

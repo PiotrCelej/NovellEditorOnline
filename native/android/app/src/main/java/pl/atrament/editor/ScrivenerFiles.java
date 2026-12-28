@@ -25,31 +25,69 @@ final class ScrivenerFiles {
         activity.getSharedPreferences("scrivener",0).edit().putString(id,uri.toString()).commit();
     }
     private Uri root(String id)throws Exception{validId(id);String value=activity.getSharedPreferences("scrivener",0).getString(id,null);if(value==null)throw new IOException("Select the Scrivener folder on this device");Uri tree=Uri.parse(value);return DocumentsContract.buildDocumentUriUsingTree(tree,DocumentsContract.getTreeDocumentId(tree));}
-    private LinkedHashMap<String,JSONObject> children(Uri root)throws Exception{
-        Uri children=DocumentsContract.buildChildDocumentsUriUsingTree(root,DocumentsContract.getDocumentId(root));LinkedHashMap<String,JSONObject> files=new LinkedHashMap<>();
+    private Map<String,JSONObject> children(Uri root,Set<String> requested)throws Exception{
+        Map<String,JSONObject> files=new LinkedHashMap<>();
+        Set<String> wanted=new HashSet<>(),matched=new HashSet<>();
+        if(requested!=null){
+            if(requested.isEmpty())return files;
+            for(String name:requested)wanted.add(name.toLowerCase(Locale.ROOT));
+        }
+        Uri children=DocumentsContract.buildChildDocumentsUriUsingTree(root,DocumentsContract.getDocumentId(root));
         String[] columns={DocumentsContract.Document.COLUMN_DOCUMENT_ID,DocumentsContract.Document.COLUMN_DISPLAY_NAME,DocumentsContract.Document.COLUMN_MIME_TYPE,DocumentsContract.Document.COLUMN_LAST_MODIFIED,DocumentsContract.Document.COLUMN_SIZE};
         try(Cursor cursor=activity.getContentResolver().query(children,columns,null,null,null)){
             if(cursor==null)throw new IOException("Cannot read Scrivener folder");
             while(cursor.moveToNext()){
-                String name=cursor.getString(1);if(name==null||files.containsKey(name)||files.size()>10000)throw new IOException("Invalid export folder");
+                String name=cursor.getString(1);
+                if(requested!=null){
+                    // SAF providers need not support name filters. Check the entire cursor
+                    // for ambiguous names, but only resolve exact requested documents.
+                    if(name==null)continue;
+                    String folded=name.toLowerCase(Locale.ROOT);
+                    if(!wanted.contains(folded))continue;
+                    if(!matched.add(folded))throw new IOException("Duplicate Scrivener path: "+name);
+                    if(!requested.contains(name))continue;
+                }
+                if(name==null||files.containsKey(name)||files.size()>10000)throw new IOException("Invalid export folder");
                 files.put(name,new JSONObject().put("name",name).put("directory",DocumentsContract.Document.MIME_TYPE_DIR.equals(cursor.getString(2))).put("size",cursor.getLong(4)).put("uri",DocumentsContract.buildDocumentUriUsingTree(root,cursor.getString(0)).toString()).put("modifiedTime",cursor.isNull(3)?JSONObject.NULL:cursor.getLong(3)));
             }
         }
         return files;
     }
-    private LinkedHashMap<String,JSONObject> entries(String id)throws Exception{
-        LinkedHashMap<String,JSONObject> root=children(root(id)),files=new LinkedHashMap<>();boolean nested=false;HashSet<String> seen=new HashSet<>();
-        for(String name:Arrays.asList("Draft","Notes"))if(root.containsKey(name)){
-            JSONObject directory=root.get(name);if(!directory.getBoolean("directory"))throw new IOException("Export path must be a folder");nested=true;
-            for(Map.Entry<String,JSONObject> child:children(Uri.parse(directory.getString("uri"))).entrySet()){
-                String path=name+"/"+child.getKey();JSONObject value=child.getValue();if(value.getBoolean("directory")||!validName(path))continue;
-                if(files.size()>=2000||value.getLong("size")>10L*1024*1024||!seen.add(path.toLowerCase(Locale.ROOT)))throw new IOException("Duplicate or oversized export file");value.put("name",path);files.put(path,value);
+    private JSONObject child(Uri parent,String name)throws Exception{
+        return children(parent,Collections.singleton(name)).get(name);
+    }
+    private void addSources(Map<String,JSONObject> files,Set<String> seen,String prefix,Map<String,JSONObject> children)throws Exception{
+        for(Map.Entry<String,JSONObject> child:children.entrySet()){
+            String path=prefix+child.getKey();JSONObject value=child.getValue();
+            if(value.getBoolean("directory")||!validName(path))continue;
+            if(files.size()>=2000||value.getLong("size")>10L*1024*1024||!seen.add(path.toLowerCase(Locale.ROOT)))throw new IOException("Duplicate or oversized export file");
+            value.put("name",path);files.put(path,value);
+        }
+    }
+    private Map<String,JSONObject> entries(String id,Set<String> requested)throws Exception{
+        // null requests the complete export. Otherwise visit only the required branches,
+        // resolving fresh provider IDs once per directory for this operation.
+        Set<String> topLevel=null;
+        Map<String,Set<String>> nested=new HashMap<>();
+        if(requested!=null){
+            topLevel=new HashSet<>();
+            for(String path:requested){
+                int slash=path.indexOf('/');
+                if(slash<0){topLevel.add(path);continue;}
+                String directory=path.substring(0,slash);
+                topLevel.add(directory);
+                nested.computeIfAbsent(directory,key->new HashSet<>()).add(path.substring(slash+1));
             }
         }
-        for(Map.Entry<String,JSONObject> child:root.entrySet()){
-            String path=child.getKey();JSONObject value=child.getValue();if(value.getBoolean("directory")||!validName(path))continue;
-            if(files.size()>=2000||value.getLong("size")>10L*1024*1024||!seen.add(path.toLowerCase(Locale.ROOT)))throw new IOException("Duplicate or oversized export file");files.put(path,value);
+        Map<String,JSONObject> root=children(root(id),topLevel),files=new LinkedHashMap<>();
+        Set<String> seen=new HashSet<>();
+        for(String name:Arrays.asList("Draft","Notes")){
+            JSONObject directory=root.get(name);if(directory==null)continue;
+            if(!directory.getBoolean("directory"))throw new IOException("Export path must be a folder");
+            Uri uri=Uri.parse(directory.getString("uri"));
+            addSources(files,seen,name+"/",children(uri,nested.get(name)));
         }
+        addSources(files,seen,"",root);
         return files;
     }
     private byte[] bytes(Uri uri)throws Exception{return bytes(uri,10*1024*1024);}
@@ -70,18 +108,22 @@ final class ScrivenerFiles {
             for(int i=0;i<names.length();i++){String name=names.getString(i);if(!validName(name))throw new IOException("Invalid Scrivener path");requested.add(name);}
         }
         JSONArray files=new JSONArray();long total=0;
-        for(JSONObject entry:entries(id).values()){if(requested!=null&&!requested.contains(entry.getString("name")))continue;byte[] data=bytes(Uri.parse(entry.getString("uri")));total+=data.length;if(total>100L*1024*1024)throw new IOException("Scrivener folder exceeds 100 MB");files.put(new JSONObject().put("name",entry.getString("name")).put("modifiedTime",entry.get("modifiedTime")).put("base64",Base64.encodeToString(data,Base64.NO_WRAP)));}
+        for(JSONObject entry:entries(id,requested).values()){
+            byte[] data=bytes(Uri.parse(entry.getString("uri")));total+=data.length;
+            if(total>100L*1024*1024)throw new IOException("Scrivener folder exceeds 100 MB");
+            files.put(new JSONObject().put("name",entry.getString("name")).put("modifiedTime",entry.get("modifiedTime")).put("base64",Base64.encodeToString(data,Base64.NO_WRAP)));
+        }
         JSONObject result=new JSONObject().put("bindingId",id).put("label","Scrivener").put("files",files);
         if(requested!=null)return result;
         Uri meta=metadataFile(id,false);
         result.put("metadata",meta==null?JSONObject.NULL:new String(bytes(meta,100*1024*1024),java.nio.charset.StandardCharsets.UTF_8));return result;
     }
     private Uri metadataFile(String id,boolean create)throws Exception{
-        Uri parent=root(id);JSONObject notes=children(parent).get("Notes");
+        Uri parent=root(id);JSONObject notes=child(parent,"Notes");
         if(notes==null){if(!create)return null;parent=DocumentsContract.createDocument(activity.getContentResolver(),parent,DocumentsContract.Document.MIME_TYPE_DIR,"Notes");}
         else{if(!notes.getBoolean("directory"))throw new IOException("Notes must be a directory");parent=Uri.parse(notes.getString("uri"));}
         if(parent==null)throw new IOException("Cannot create Notes directory");
-        JSONObject file=children(parent).get("atrament.json");
+        JSONObject file=child(parent,"atrament.json");
         if(file!=null){if(file.getBoolean("directory"))throw new IOException("Invalid Atrament metadata");return Uri.parse(file.getString("uri"));}
         if(!create)return null;
         Uri target=DocumentsContract.createDocument(activity.getContentResolver(),parent,"application/json","atrament.json");if(target==null)throw new IOException("Cannot create Atrament metadata");return target;
@@ -96,18 +138,25 @@ final class ScrivenerFiles {
     }
     void create(String id,String name)throws Exception{
         if(!validName(name)||!name.contains("/")||!name.endsWith(".txt"))throw new IOException("Invalid new Scrivener file");
-        String[] parts=name.split("/");Uri parent=root(id);JSONObject directory=children(parent).get(parts[0]);
+        String[] parts=name.split("/");Uri parent=root(id);JSONObject directory=child(parent,parts[0]);
         if(directory==null)parent=DocumentsContract.createDocument(activity.getContentResolver(),parent,DocumentsContract.Document.MIME_TYPE_DIR,parts[0]);
         else{if(!directory.getBoolean("directory"))throw new IOException("Invalid source directory");parent=Uri.parse(directory.getString("uri"));}
-        if(parent==null||children(parent).containsKey(parts[1]))throw new IOException("Source file already exists or directory unavailable");
+        if(parent==null||child(parent,parts[1])!=null)throw new IOException("Source file already exists or directory unavailable");
         Uri created=DocumentsContract.createDocument(activity.getContentResolver(),parent,"text/plain",parts[1]);if(created==null)throw new IOException("Cannot create Scrivener file");
-        if(!children(parent).containsKey(parts[1]))throw new IOException("Document provider renamed the new file");
+        if(child(parent,parts[1])==null)throw new IOException("Document provider renamed the new file");
     }
     JSONObject write(String id,JSONArray operations)throws Exception{
-        if(operations.length()>2000)throw new IOException("Too many files");LinkedHashMap<String,JSONObject> files=entries(id);HashSet<String> seen=new HashSet<>();ArrayList<byte[]> outputs=new ArrayList<>(),originals=new ArrayList<>();ArrayList<Uri> uris=new ArrayList<>();long total=0;
+        if(operations.length()>2000)throw new IOException("Too many files");
+        Set<String> requested=new HashSet<>();
+        for(int i=0;i<operations.length();i++){
+            String name=operations.getJSONObject(i).getString("name");
+            if(!validName(name)||!requested.add(name))throw new IOException("Missing or invalid Scrivener file");
+        }
+        Map<String,JSONObject> files=entries(id,requested);
+        ArrayList<byte[]> outputs=new ArrayList<>(),originals=new ArrayList<>();ArrayList<Uri> uris=new ArrayList<>();long total=0;
         for(int i=0;i<operations.length();i++){
             JSONObject operation=operations.getJSONObject(i);String name=operation.getString("name");JSONObject entry=files.get(name);
-            if(!validName(name)||!seen.add(name)||entry==null)throw new IOException("Missing or invalid Scrivener file");Uri uri=Uri.parse(entry.getString("uri"));byte[] original=bytes(uri),data=Base64.decode(operation.getString("base64"),Base64.DEFAULT);
+            if(entry==null)throw new IOException("Missing or invalid Scrivener file");Uri uri=Uri.parse(entry.getString("uri"));byte[] original=bytes(uri),data=Base64.decode(operation.getString("base64"),Base64.DEFAULT);
             total+=data.length+original.length;if(data.length>10*1024*1024||total>200L*1024*1024)throw new IOException("Scrivener write exceeds limits");if(!hash(original).equals(operation.getString("expectedHash")))throw new IOException("Scrivener file changed; compare again: "+name);boolean originalRTF=name.toLowerCase(Locale.ROOT).endsWith(".rtf")||new String(original,0,Math.min(original.length,6),java.nio.charset.StandardCharsets.US_ASCII).startsWith("{\\rtf");
             boolean outputRTF=new String(data,0,Math.min(data.length,6),java.nio.charset.StandardCharsets.US_ASCII).startsWith("{\\rtf");
             if(originalRTF!=outputRTF)throw new IOException("The source TXT/RTF format must be preserved");uris.add(uri);outputs.add(data);originals.add(original);

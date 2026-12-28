@@ -78,9 +78,130 @@ def check_background_save(browser,url):
     page.locator('#editor').fill('Typing before refresh completed')
     page.evaluate('window.releaseRead();window.atramentFlush()')
     assert page.locator('#editor').inner_text()=='Typing before refresh completed'
+    # A provider aborting a write must not trigger an unbounded retry on close.
+    # Allow a second attempt to complete, so this test also terminates on regression.
+    page.evaluate('''async()=>{
+        const {ScrivenerFolder}=await import('/static/scrivener.js'),write=ScrivenerFolder.prototype.write;
+        window.writeAttempts=0;
+        ScrivenerFolder.prototype.write=async function(id,operations){
+            if(++writeAttempts===1)throw new DOMException('Write interrupted','AbortError');
+            return write.call(this,id,operations);
+        };
+    }''')
+    page.locator('#editor').fill('Keep this edit after interrupted write')
+    aborted=page.evaluate('''async()=>{
+        try{await atramentFlush();return false;}catch(error){return error.name==='AbortError';}
+    }''')
+    assert aborted and page.evaluate('writeAttempts===1'), 'An interrupted write should be reported once'
+    assert page.locator('#editor').inner_text()=='Keep this edit after interrupted write'
+    # Pause and close may request the same pending save at the same time.
+    page.evaluate('Promise.all([atramentFlush(),atramentFlush()])')
+    assert page.evaluate('writeAttempts===2'), 'Only one retry should reach the source'
+    assert page.evaluate('''async()=>{
+        const {decodeText}=await import('/static/scrivener.js');
+        const draft=await (await showDirectoryPicker()).getDirectoryHandle('Draft');
+        const file=await (await draft.getFileHandle('A.txt')).getFile();
+        return decodeText(new Uint8Array(await file.arrayBuffer())).text;
+    }''')=='Keep this edit after interrupted write'
+
+    def replace_source_b(text):
+        page.evaluate('''async text=>{
+            const draft=await (await showDirectoryPicker()).getDirectoryHandle('Draft');
+            const writer=await (await draft.getFileHandle('B.txt')).createWritable();
+            await writer.write(text);
+            await writer.close();
+        }''', text)
+
+    # A note added in the editor uses visible-text offsets, including paragraph breaks.
+    original='First paragraph.\n\nSecond has a useful phrase.'
+    replace_source_b(original)
+    open_file(1)
+    page.wait_for_function("()=>document.querySelector('#editor').lastElementChild?.textContent==='Second has a useful phrase.'")
+    page.locator('#editor').evaluate('''el=>{
+        const text=el.lastElementChild.firstChild,selection=getSelection();
+        const start=text.textContent.indexOf('useful phrase');
+        selection.setBaseAndExtent(text,start,text,start+'useful phrase'.length);
+    }''')
+    page.locator('#note-add-button').click()
+    assert page.locator('.note-anchor-preview').inner_text()=='useful phrase'
+    page.locator('[name=noteText]').fill('Keep attached after a new paragraph')
+    page.locator('#dialog button[type=submit]').click()
+    page.wait_for_selector('#dialog',state='hidden')
+    page.evaluate('atramentFlush()')
+    open_file(2)
+    replace_source_b('Prelude\n\n'+original)
+    open_file(1)
+    page.wait_for_function("()=>document.querySelector('#editor').firstElementChild?.textContent==='Prelude'")
+    jump=page.locator('#notes-list [data-action=note-jump]')
+    assert jump.inner_text()=='useful phrase', jump.inner_text()
+    jump.click()
+    assert page.evaluate('getSelection().toString()')=='useful phrase'
     assert not errors,errors
     context.close()
-    print('PASS blocked write: responsive navigation/search/input, newer edits retained, ordered/coalesced saves, flush waits, selective reads and UTF-16/BOM/CRLF')
+    print('PASS blocked and interrupted writes, responsive navigation/search/input, concurrent flush, selective reads, UTF-16/BOM/CRLF and note anchors after disk refresh')
+
+
+def check_rtf_refresh_permissions(browser,url):
+    context=browser.new_context()
+    page=context.new_page()
+    page.add_init_script("window.showDirectoryPicker=async()=> (await navigator.storage.getDirectory()).getDirectoryHandle('RTF refresh',{create:true});")
+    page.goto(url)
+    page.wait_for_selector('#app[aria-busy="false"]')
+    page.evaluate(r'''async()=>{
+        const {decodeFiles,importScrivener}=await import('/static/scrivener.js');
+        const {bytesToBase64}=await import('/static/model.js');
+        const root=await showDirectoryPicker(),draft=await root.getDirectoryHandle('Draft',{create:true}),notes=await root.getDirectoryHandle('Notes',{create:true});
+        window.writeRtfFixture=async text=>{
+            const writer=await (await draft.getFileHandle('B.rtf',{create:true})).createWritable();
+            await writer.write(text);
+            await writer.close();
+        };
+        const text=String.raw`{\rtf1\ansi Scene B}`;
+        await writeRtfFixture(text);
+        const other=await (await draft.getFileHandle('A.txt',{create:true})).createWritable();
+        await other.write('Scene A');await other.close();
+        const files=await decodeFiles(['Scene A',text].map((value,index)=>({
+            name:index?'Draft/B.rtf':'Draft/A.txt',base64:bytesToBase64(new TextEncoder().encode(value))
+        })));
+        const project=importScrivener(files,['A','B'].map(title=>({role:'scene',title,parent:''})),'RTF refresh');
+        const metadata=await (await notes.getFileHandle('atrament.json',{create:true})).createWritable();
+        await metadata.write(JSON.stringify({version:1,project}));await metadata.close();
+    }''')
+    page.locator('[data-action=scrivener-import]').click()
+    page.wait_for_selector('#dialog',state='hidden')
+    page.get_by_role('button',name='B',exact=True).click()
+    page.wait_for_function("()=>document.querySelector('#editor').isContentEditable && document.querySelector('#editor').innerText==='Scene B'")
+    page.get_by_role('button',name='A',exact=True).click()
+    page.evaluate(r"window.protectedRtf=String.raw`{\rtf1\ansi Scene B{\object hidden}}`;writeRtfFixture(protectedRtf)")
+    page.get_by_role('button',name='B',exact=True).click()
+    page.wait_for_function("()=>!document.querySelector('#editor').isContentEditable && document.querySelector('#editor').innerText==='Scene B'",timeout=3500)
+    assert page.locator('#editor').get_attribute('aria-readonly')=='true'
+    assert page.locator('#paste-button').is_disabled()
+    # External removal of the object restores editing. A later protection-only
+    # refresh in the whole manuscript should keep the existing section mounted.
+    page.get_by_role('button',name='A',exact=True).click()
+    page.evaluate(r"writeRtfFixture(String.raw`{\rtf1\ansi Scene B}`)")
+    page.get_by_role('button',name='B',exact=True).click()
+    page.wait_for_function("()=>document.querySelector('#editor').isContentEditable")
+    page.evaluate('''async()=>{
+        await writeRtfFixture(protectedRtf);
+        const {ScrivenerFolder}=await import('/static/scrivener.js'),read=ScrivenerFolder.prototype.read;
+        const gate=new Promise(resolve=>window.releaseProtectedRead=resolve);
+        ScrivenerFolder.prototype.read=async function(id,names) {
+            const result=await read.call(this,id,names);
+            if(names?.includes('Draft/B.rtf'))await gate;
+            return result;
+        };
+    }''')
+    page.locator('#edit-manuscript').click()
+    section=page.locator('.manuscript-file[aria-label="B"]')
+    assert section.get_attribute('contenteditable')=='true'
+    section.evaluate('element=>window.protectedSection=element')
+    page.evaluate('releaseProtectedRead()')
+    page.wait_for_selector('.manuscript-file[aria-label="B"][aria-readonly="true"]')
+    assert section.evaluate('element=>element===protectedSection && !element.isContentEditable')
+    context.close()
+    print('PASS RTF object protection refresh with unchanged text in single-scene and whole manuscript editing')
 
 
 def check_android_bridge(browser,url):
@@ -120,6 +241,11 @@ if __name__=='__main__':
     thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
     try:
         with sync_playwright() as p:
-            browser=launch(p);check_background_save(browser,f'http://localhost:{server.server_port}');check_android_bridge(browser,f'http://localhost:{server.server_port}');browser.close()
+            browser=launch(p)
+            url=f'http://localhost:{server.server_port}'
+            check_rtf_refresh_permissions(browser,url)
+            check_background_save(browser,url)
+            check_android_bridge(browser,url)
+            browser.close()
     finally:
         server.shutdown();server.server_close();thread.join()

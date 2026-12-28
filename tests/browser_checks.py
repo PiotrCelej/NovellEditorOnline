@@ -10,7 +10,7 @@ from app import AppHandler
 from generate_icons import launch
 from playwright.sync_api import sync_playwright
 from manuscript_checks import check_manuscript
-from background_save_checks import check_background_save,check_android_bridge
+from background_save_checks import check_rtf_refresh_permissions,check_background_save,check_android_bridge
 
 
 class QuietHandler(AppHandler):
@@ -155,6 +155,87 @@ def check_remapping(browser,url):
     context.close()
 
 
+def check_source_reconciliation(browser,url):
+    context=browser.new_context(viewport={'width':1440,'height':1000})
+    page=context.new_page();errors=[];page.on('pageerror',lambda error:errors.append(str(error)))
+    page.add_init_script("window.showDirectoryPicker=async()=> (await navigator.storage.getDirectory()).getDirectoryHandle('Source reconciliation',{create:true});")
+    page.goto(url);page.wait_for_selector('#app[aria-busy="false"]')
+    page.evaluate('''async()=>{
+        const {decodeFiles,importScrivener}=await import('/static/scrivener.js'),{bytesToBase64,uid}=await import('/static/model.js');
+        window.writeSource=async(name,text)=>{const root=await showDirectoryPicker(),[dir,leaf]=name.split('/'),folder=await root.getDirectoryHandle(dir,{create:true}),file=await folder.getFileHandle(leaf,{create:true}),stream=await file.createWritable();await stream.write(text);await stream.close();};
+        window.renameSource=async(before,after,text)=>{await writeSource(after,text);const root=await showDirectoryPicker(),[dir,leaf]=before.split('/');await (await root.getDirectoryHandle(dir)).removeEntry(leaf);};
+        const names=['Draft/1 Part [10].txt','Draft/2 Chapter [20].txt','Draft/3 Scene [30].txt','Draft/4 Plain.txt','Notes/5 Characters [50].txt','Notes/6 Person [60].txt','Notes/7 Note [70].txt'];
+        const texts=['','','Scene text','Unique plain text','','Person text','Note text'];
+        const roles=['part','chapter','scene','scene','characterFolder','character','note'],parents=['','0','1','1','','4',''];
+        const files=await decodeFiles(names.map((name,i)=>({name,base64:bytesToBase64(new TextEncoder().encode(texts[i]))})));
+        for(const file of files)await writeSource(file.name,file.text);
+        const project=importScrivener(files,roles.map((role,i)=>({role,title:'Custom '+role,parent:parents[i]})),'Reconciliation');
+        project.characters[0].aliases=['Alias'];project.characters[0].group='main';
+        const now=new Date().toISOString();project.notes.push({id:uid(),fileId:project.scrivener.entries[2].fileId,text:'Keep comment',anchor:null,createdAt:now,updatedAt:now});
+        await writeSource('Notes/atrament.json',JSON.stringify({version:1,project}));
+    }''')
+    page.locator('[data-action=scrivener-import]').click();page.wait_for_selector('#dialog',state='hidden')
+
+    def state():
+        page.evaluate('window.atramentFlush()')
+        return page.evaluate("async()=> (await (await import('/static/storage.js')).getState('project'))")
+
+    def action(name):
+        page.locator('[data-action=scrivener-menu]').click();page.locator(f'[data-action=scrivener-{name}]').click()
+
+    def submit():
+        page.locator('#dialog form').evaluate('form=>form.requestSubmit()');page.wait_for_selector('#dialog',state='hidden')
+
+    before=state();chapter=before['scrivener']['entries'][1];scene=before['scrivener']['entries'][2]
+    page.evaluate("async()=>{await renameSource('Draft/2 Chapter [20].txt','Draft/8 Renamed chapter [20].txt','');await writeSource('Draft/9 Added [90].txt','Added text');}")
+    action('sync');page.wait_for_selector('[data-source-index]')
+    assert page.locator('[data-source-index]').count()==1,'A renamed source was offered as a new file'
+    page.locator('.scrivener-role').select_option('scene')
+    page.locator('.scrivener-parent').select_option('existing:'+chapter['nodeId']);submit()
+    after=state();entries=after['scrivener']['entries']
+    assert len(entries)==8 and all(entry['name']!='Draft/2 Chapter [20].txt' for entry in entries)
+    assert next(entry for entry in entries if '[20]' in entry['name'])['nodeId']==chapter['nodeId']
+    assert next(node for node in after['nodes'] if node['id']==scene['nodeId'])['parent']==chapter['nodeId']
+    assert sum(node['title']=='Custom chapter' for node in after['nodes'])==1
+    assert next(node for node in after['nodes'] if node['title']=='Added')['parent']==chapter['nodeId']
+    assert after['notes']==before['notes']
+    # Remapping in the same session must reconcile paths before prefilling its rows.
+    page.evaluate("async()=>{await renameSource('Draft/3 Scene [30].txt','Draft/3 Renamed scene [30].txt','Updated scene text');await renameSource('Draft/4 Plain.txt','Draft/4 Renamed plain.txt','Unique plain text');await renameSource('Notes/5 Characters [50].txt','Notes/5 Renamed group [50].txt','');await renameSource('Notes/6 Person [60].txt','Notes/6 Renamed person [60].txt','Updated person');await renameSource('Notes/7 Note [70].txt','Notes/7 Renamed note [70].txt','Updated note');}")
+    action('map');page.wait_for_selector('[data-source-index]')
+    assert page.locator('[data-source-index]').count()==8
+    assert page.locator('.scrivener-parent option[value^="existing:"]').count()==0,'Obsolete mapped parents remain available'
+    assert page.locator('.scrivener-title').nth(1).input_value()=='Custom scene'
+    assert page.locator('.scrivener-role').nth(6).input_value()=='character'
+    page.locator('#dialog-close').click()
+    # Cancelling the dialog must not mutate persisted identities.
+    assert state()['scrivener']==after['scrivener']
+    action('map');page.wait_for_selector('[data-source-index]');submit();mapped=state()
+    by_id={entry['nodeId']:entry for entry in mapped['scrivener']['entries']}
+    for entry in before['scrivener']['entries']:
+        assert by_id[entry['nodeId']]['fileId']==entry['fileId']
+    assert mapped['files'][scene['fileId']]['text']=='Updated scene text'
+    assert mapped['characters'][0]['aliases']==['Alias'] and mapped['characters'][0]['description']=='Updated person'
+    assert mapped['characters'][0]['folderId']==before['characters'][0]['folderId']
+    assert mapped['whiteboard'][0]['text']=='Updated note'
+    assert mapped['notes']==before['notes']
+    # Missing containers are removed; surviving children keep a valid ancestor.
+    page.evaluate("async()=>{const root=await showDirectoryPicker();await (await root.getDirectoryHandle('Draft')).removeEntry('8 Renamed chapter [20].txt');await (await root.getDirectoryHandle('Notes')).removeEntry('5 Renamed group [50].txt');}")
+    action('sync');page.wait_for_selector('#dialog',state='hidden');clean=state()
+    assert len(clean['scrivener']['entries'])==6
+    assert all(node['id']!=chapter['nodeId'] for node in clean['nodes']) and chapter['fileId'] not in clean['files']
+    assert next(node for node in clean['nodes'] if node['id']==scene['nodeId'])['parent']==before['scrivener']['entries'][0]['nodeId']
+    assert not clean['researchFolders'] and 'folderId' not in clean['characters'][0]
+    assert clean['notes']==before['notes']
+    page.reload();page.wait_for_selector('#app[aria-busy="false"]')
+    assert state()['scrivener']==clean['scrivener']
+    action('sync');page.wait_for_selector('#dialog',state='hidden')
+    assert state()['scrivener']==clean['scrivener'] and not errors,json.dumps(errors)
+    backups=page.evaluate("async()=> (await (await import('/static/storage.js')).listBackups())")
+    assert any(chapter['fileId'] in item['project']['files'] for item in backups)
+    print('PASS renamed and added sources, remapping cancellation, stable identities/comments/cards, removed containers, persistence and recovery backup')
+    context.close()
+
+
 def check_language_preferences(browser,url):
     picker="window.fixtureFolder='Language A';window.showDirectoryPicker=async()=> (await navigator.storage.getDirectory()).getDirectoryHandle(fixtureFolder,{create:true});"
     context=browser.new_context(viewport={'width':1440,'height':1000},locale='pl-PL')
@@ -259,12 +340,14 @@ def main():
         with sync_playwright() as p:
             browser=launch(p)
             check_manuscript(browser,f'http://localhost:{server.server_port}')
+            check_rtf_refresh_permissions(browser,f'http://localhost:{server.server_port}')
             check_background_save(browser,f'http://localhost:{server.server_port}')
             check_android_bridge(browser,f'http://localhost:{server.server_port}')
             check_language_preferences(browser,f'http://localhost:{server.server_port}')
             check_invalid_configuration(browser,f'http://localhost:{server.server_port}')
             check_mapping_defaults(browser,f'http://localhost:{server.server_port}')
             check_remapping(browser,f'http://localhost:{server.server_port}')
+            check_source_reconciliation(browser,f'http://localhost:{server.server_port}')
             context=browser.new_context(viewport={'width':1440,'height':1000})
             page=context.new_page();errors=[];page.on('pageerror',lambda error:errors.append(str(error)))
             page.add_init_script("window.showDirectoryPicker=async()=> (await navigator.storage.getDirectory()).getDirectoryHandle('Browser Scrivener',{create:true});")
@@ -285,7 +368,9 @@ def main():
             page.locator('#editor').fill('Browser saved text');page.locator('#editor').press('Control+s')
             page.wait_for_function(r'''async()=>{
                 const root=await showDirectoryPicker(),draft=await root.getDirectoryHandle('Draft');
-                return (await (await draft.getFileHandle('1 Scene [1].txt')).getFile()).text().then(text=>text==='Browser saved text');
+                // Ctrl+S can replace this snapshot between getFile() and text().
+                try{return await (await (await draft.getFileHandle('1 Scene [1].txt')).getFile()).text()==='Browser saved text';}
+                catch(error){if(error.name==='NotReadableError')return false;throw error;}
             }''')
             assert not page.locator('#dialog').is_visible()
             page.locator('#operation-progress').wait_for(state='hidden')
