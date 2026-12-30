@@ -26,6 +26,7 @@ python -m unittest discover -s tests -p "test_*.py"
 python tests/browser_checks.py
 python tests/android_tablet_checks.py
 python tests/android_writing_checks.py
+python tests/android_resume_checks.py
 python tools/test_desktop.py
 ```
 

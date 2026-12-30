@@ -17,6 +17,7 @@ const operationProgress=createOperationProgress([$('#operation-progress'),$('#di
 let project,settings={font:'serif',size:20,zoom:100,highlights:true,highContrast:false,sidebarWidth:null,language:DEFAULT_LANGUAGE,notesOpen:false,notesWidth:300},ui={closed:new Set(['files']),collapsed:new Set(),query:''};
 let sourceSaveTimer,saveTimer,toastTimer,writeQueue=Promise.resolve(),persistedRevision=-1,persistedId='',saveFailed=false,locked=false,installPrompt;
 let lastSnapshot=null,flushTask=null;
+let resumeTask=null,resumeGeneration=0,appSuspended=false,resumeAfterComposition=false;
 let lastDocumentText='',noteSelection=null,pastePending=false,midnightTimer;
 const writingStats=createWritingStats();
 let composing=false;
@@ -126,14 +127,48 @@ async function editManuscript(){return navigate(async()=>{
   scheduleLocalSave();
 });}
 function scheduleLocalSave(){clearTimeout(saveTimer);saveTimer=setTimeout(()=>persist().catch(report),300);}
-function refreshOpenFiles(ids){
-  const source=project,active=project.activeFile,whole=wholeManuscript,revision=project.revision;
+function refreshOpenFiles(ids,{resumed=false}={}){
+  const source=project,active=project.activeFile,whole=wholeManuscript,revision=project.revision,generation=resumeGeneration;
   const sameWorkspace=()=>project===source&&wholeManuscript===whole&&project.revision===revision;
-  scrivener.readFiles(ids).then(result=>{
+  const mayApply=()=>{
+    if(!sameWorkspace())return false;
+    if(resumed&&(composing||editor.composing)){resumeAfterComposition=true;return false;}
+    return !resumed||(!appSuspended&&!document.hidden&&resumeGeneration===generation);
+  };
+  return scrivener.readFiles(ids,mayApply).then(result=>{
     if(!result||!sameWorkspace())return;
-    if(result.textChanged&&project.activeFile===active)renderDocument();
+    if(result.textChanged&&(whole||project.activeFile===active))renderDocument();
     else if(result.permissionsChanged&&(whole||project.activeFile===active))renderDocument({loadText:false});
-  }).catch(error=>{if(sameWorkspace()&&project.activeFile===active)renderDocument();report(error);});
+  }).catch(error=>{if(mayApply()&&(whole||project.activeFile===active))renderDocument();report(error);});
+}
+window.atramentSuspend=()=>{if(!appSuspended){appSuspended=true;resumeGeneration++;}};
+function canResumeFiles(){return project&&!locked&&!appSuspended&&!document.hidden&&$('#app').getAttribute('aria-busy')==='false'&&scrivener.ready;}
+window.atramentResume=()=>{
+  refreshWritingDay();appSuspended=false;
+  if(resumeTask)return resumeTask;
+  // Initial loading already reads the project. A lifecycle signal can arrive before it is ready.
+  if(!canResumeFiles())return Promise.resolve();
+  resumeTask=refreshResumedFiles(project).catch(report).finally(()=>{resumeTask=null;});
+  return resumeTask;
+};
+async function refreshResumedFiles(source){
+  let generation;
+  do{
+    generation=resumeGeneration;
+    // Activity resume, window focus and visibility often describe the same return.
+    await new Promise(resolve=>setTimeout(resolve,50));
+    let pause,files,writes,navigation;
+    do{
+      [pause,files,writes,navigation]=[flushTask,fileSaveQueue,writeQueue,navigationQueue];
+      await Promise.all([pause,files,writes,navigation].map(task=>task?.catch(()=>{})));
+      await scrivener.idle();
+    }while((flushTask&&flushTask!==pause)||fileSaveQueue!==files||writeQueue!==writes||navigationQueue!==navigation);
+    if(project!==source||!canResumeFiles())return;
+    if(composing||editor.composing){resumeAfterComposition=true;return;}
+    const ids=wholeManuscript?sidebar.manuscript.map(file=>file.id):[project.activeFile];
+    await refreshOpenFiles(ids,{resumed:true});
+    // A second trip to another app while the read was pending needs a new read.
+  }while(generation!==resumeGeneration&&!appSuspended&&!document.hidden);
 }
 window.atramentCloseLabels=()=>({question:t('native.confirmClose'),cancel:t('cancel'),save:t('native.saveAndClose'),saveFailed:t('native.saveFailed')});
 async function saveSettings(){await putState('settings',settings);applySettings();renderSync();}
@@ -568,12 +603,14 @@ $('#import-text').addEventListener('change',async event=>{
 });
 window.addEventListener('beforeunload',event=>{if(project&&!locked&&(saveFailed || persistedId!==project.id || persistedRevision!==project.revision)){recoverJournal();event.preventDefault();event.returnValue='';}});
 document.addEventListener('visibilitychange',()=>{
-  if(!document.hidden){refreshWritingDay();return;}
+  if(!document.hidden){window.atramentResume();return;}
+  window.atramentSuspend();
   if(project&&!locked&&!(matchesSnapshot()&&lastSnapshot.saved)){recoverJournal();persist().catch(report);}
 });
-window.addEventListener('focus',refreshWritingDay);
+window.addEventListener('focus',()=>window.atramentResume());
+window.addEventListener('blur',()=>window.atramentSuspend());
 editor.element.addEventListener('compositionstart',()=>composing=true);
-editor.element.addEventListener('compositionend',()=>{composing=false;});
+editor.element.addEventListener('compositionend',()=>{composing=false;if(resumeAfterComposition){resumeAfterComposition=false;if(!appSuspended&&!document.hidden)window.atramentResume();}});
 window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;$('#install-button').hidden=false;});
 
 async function start(){

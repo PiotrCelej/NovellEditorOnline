@@ -215,14 +215,14 @@ export function createScrivener({getProject,persist,replaceProject,change,schedu
     return session.writing?.has(entry.name)||original&&sourceText(project,entry)!==original.text;
   }
   async function readFile(fileId){return readFiles([fileId]);}
-  async function readFiles(fileIds){
+  async function readFiles(fileIds,mayApply=()=>true){
     const project=getProject(),session=sessions.get(project.id),revision=project.revision;
     if(!session)return;
     const ids=new Set(fileIds),entries=project.scrivener.entries.filter(entry=>ids.has(entry.fileId)&&!dirty(project,session,entry));
     if(!entries.length)return;
     const baselines=new Map(entries.map(entry=>[entry.name,session.files.get(entry.name)]));
     const selection=await folder.read(session.id,entries.map(entry=>entry.name));ensure(project);
-    if(project.revision!==revision)return;
+    if(project.revision!==revision||!mayApply())return;
     const files=new Map(selection.files.map(file=>[file.name,file]));
     let textChanged=false,permissionsChanged=false;
     for(const entry of entries){

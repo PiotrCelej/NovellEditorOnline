@@ -138,7 +138,12 @@ public final class MainActivity extends Activity {
             if(result==RESULT_OK&&data!=null){Uri uri=data.getData();io.execute(()->{try(OutputStream output=getContentResolver().openOutputStream(uri,"wt")){if(output==null)throw new IOException("Cannot save file");output.write(bytes);reply(id,true,null);}catch(Exception error){reply(id,null,error);}});}else reply(id,null,null);
         }
     }
-    @Override protected void onPause(){if(web!=null)web.evaluateJavascript("window.atramentFlush&&window.atramentFlush()",null);super.onPause();}
+    private void notifyForeground(boolean foreground){
+        if(web!=null)web.evaluateJavascript(foreground?"window.atramentResume&&window.atramentResume()":"window.atramentSuspend&&window.atramentSuspend()",null);
+    }
+    @Override protected void onResume(){super.onResume();notifyForeground(true);}
+    @Override public void onWindowFocusChanged(boolean focused){super.onWindowFocusChanged(focused);notifyForeground(focused);}
+    @Override protected void onPause(){notifyForeground(false);if(web!=null)web.evaluateJavascript("window.atramentFlush&&window.atramentFlush()",null);super.onPause();}
     @Override public void onBackPressed(){
         if(fullscreen!=null){web.getWebChromeClient().onHideCustomView();return;}
         web.evaluateJavascript("(()=>{const d=document.querySelector('#dialog');if(d?.open){d.close();return {handled:true};}return window.atramentCloseLabels?.()||{};})()",value->{

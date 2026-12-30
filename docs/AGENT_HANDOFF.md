@@ -1,23 +1,23 @@
-Dokument przekazania projektu Atrament kolejnemu zespołowi agentów. Stan zweryfikowany 28 grudnia 2026.
+Dokument przekazania projektu Atrament kolejnemu zespołowi agentów. Stan zweryfikowany 29 grudnia 2026.
 
-Repozytorium znajduje się w `C:\use\workspace\NovellEditorOnline`. Środowiskiem roboczym jest Windows i PowerShell, ze strefą Europe/Warsaw. Bieżąca gałąź to `main`. Drzewo Git zawiera wiele niezatwierdzonych zmian, także z prac poprzedzających ostatnie poprawki. Przed edycją sprawdź `git status --short` oraz odpowiednie różnice. Zachowuj zastane zmiany użytkownika i innych agentów.
+Repozytorium znajduje się w `C:\use\workspace\NovellEditorOnline`. Środowiskiem roboczym jest Windows i PowerShell, ze strefą Europe/Warsaw. Bieżąca gałąź to `main`. Przed edycją sprawdź `git status --short` oraz odpowiednie różnice. Na początku poprawki z 29 grudnia jedyną zastaną zmianą były dwa dodatkowe puste wiersze na końcu `static/editor.js`; zostały zachowane. Zachowuj zastane zmiany użytkownika i innych agentów.
 
 Zadaniem Atramentu jest otwieranie lokalnych tekstów zsynchronizowanych lub wyeksportowanych ze Scrivenera, przypisywanie ich do struktury użytkownika oraz edytowanie i zapisywanie źródeł. Obsługiwane są TXT i tekstowy RTF w katalogu głównym oraz w Draft i Notes. Pełny zakres produktu i ograniczenia formatów opisuje [instrukcja Scrivenera](SCRIVENER.md).
 
 Mapowania, struktura, komentarze i statystyki projektu są w `Notes/atrament.json`. Edycja, autozapis i ręczny zapis aktualizują oryginalne pliki. Sekcja Inne jest dostępna tylko do odczytu. Zewnętrzna zmiana źródła blokuje nadpisanie. Aktualny zakres dotyczy katalogu synchronizacji tekstowej, a wewnętrzne pakiety .scriv i .scrivx pozostają poza obsługą aplikacji.
 
-Pierwotne zlecenie przewidywało maksymalnie dziesięć pętli Tester → Developer → Koordynator. Zakończono pięć raportowanych iteracji usprawnień, a następnie poprawiono dwa dodatkowe zgłoszenia dotyczące Androida. Ostatnie zlecenie zostało wykonane. Dalszy zakres pracy należy ustalać na podstawie kolejnych poleceń użytkownika.
+Pierwotne zlecenie przewidywało maksymalnie dziesięć pętli Tester → Developer → Koordynator. Zakończono pięć raportowanych iteracji usprawnień, a następnie poprawiono cel dzienny, Enter i odświeżanie pliku po powrocie do aplikacji na Androidzie. Ostatnie zlecenie zostało wykonane. Dalszy zakres pracy należy ustalać na podstawie kolejnych poleceń użytkownika.
 
-Gotowym wydaniem Androida jest [Atrament-Android-tablet.apk](../installers/android/Atrament-Android-tablet.apk), w wersji 2.0.1 z kodem wersji 7. Identyfikator pakietu to `pl.atrament.editor`, minimalne API to 26, docelowe API to 35, a deklarowana minimalna szerokość tabletu wynosi 600 dp.
+Gotowym wydaniem Androida jest [Atrament-Android-tablet.apk](../installers/android/Atrament-Android-tablet.apk), w wersji 2.0.2 z kodem wersji 8. Identyfikator pakietu to `pl.atrament.editor`, minimalne API to 26, docelowe API to 35, a deklarowana minimalna szerokość tabletu wynosi 600 dp.
 
 ```text
 SHA-256 końcowego APK
-5e99064412a5e114aa5ebe1b5497bdf9774d452fde391e9701ccd7195e65a265
+9c3d4dd44127aab59b2c39a292bccda46c5a9e2a1076b53f88c7a45571d16265
 ```
 
 Weryfikacja obejmowała zgodność zasobów APK z bieżącymi static/ i templates/, integralność ZIP, wyrównanie APK, manifest oraz podpis v2/v3 oryginalnym lokalnym kluczem. Sumę zapisano w [SHA256SUMS.txt](../installers/android/SHA256SUMS.txt), a wynik w [BUILD-REPORT.json](../installers/BUILD-REPORT.json). W raporcie wersję Androida określają `androidVersion` i wpis artefaktu Androida. Zakres ostatniej weryfikacji to `checkedPlatforms = ["android"]`. Wpis Windows pochodzi z wcześniejszego wydania.
 
-Kopia kandydata o tej samej sumie znajduje się lokalnie w `.build-work/android-2.0.1/`. W tym katalogu były wcześniej inne kompilacje o tym samym numerze wersji. Identyfikuj sprawdzony pakiet po pełnej sumie SHA-256. Testowa kopia w `.build-work/android-probe/` zawierała sondę diagnostyczną. Końcowy APK w installers/android przeszedł kontrolę braku tej sondy.
+Kopia kandydata o tej samej sumie znajduje się lokalnie w `.build-work/android-2.0.2/`. W tym katalogu były wcześniej inne kompilacje o tym samym numerze wersji. Identyfikuj sprawdzony pakiet po pełnej sumie SHA-256. Testowa kopia w `.build-work/android-probe/` zawierała sondę diagnostyczną. Końcowy APK w installers/android przeszedł kontrolę braku tej sondy.
 
 Dotychczasowe usprawnienia obejmują następujące zachowania.
 
@@ -31,7 +31,7 @@ Dotychczasowe usprawnienia obejmują następujące zachowania.
 
 Historyczny pomiar mobilnego Chromium na 200 plikach wykazał medianę otwarcia 735 → 245 ms oraz zmiany sceny 36,5 → 7 ms. Dane lokalne są w `.test-artifacts/tablet-comparison.json`. To pomiar konkretnego syntetycznego projektu i środowiska.
 
-Dwa ostatnie zgłoszenia oraz ich przyczyny są istotne przy dalszych zmianach edytora.
+Dwa wcześniejsze zgłoszenia oraz ich przyczyny są istotne przy dalszych zmianach edytora.
 
 1. Po otwarciu projektu i ustawieniu celu dziennego licznik pomijał teksty aktów, rozdziałów i folderów. `createWritingStats()` uwzględnia teraz unikalne pliki rękopisu zwracane przez `manuscriptFiles(project)`. Wynik dnia jest liczbą słów dodanych minus usuniętych według lokalnej daty urządzenia. Import istniejącego tekstu zwiększa sumę rękopisu. Cel i historia należą do konkretnego projektu. Opisy postaci i miejsc, notatki oraz Inne są wyłączone. Zachowano eksportowaną funkcję `sceneFileIds()` o znaczeniu dotyczącym samych scen.
 2. Jeden Enter tworzył nadmiarowy pusty wiersz w TXT i dodatkowy akapit w RTF. Poprawiono obsługę `beforeinput`, serializację DOM, końcowe LF, puste pliki, tekst pogrubiony i wielowierszowe wklejanie. Jeden Enter daje jeden LF w TXT lub jeden akapit w RTF. Dwa Entery dają dwa LF lub dwa akapity. Kolejne zapisy i ponowne otwarcia zachowują ich liczbę.
@@ -52,6 +52,10 @@ W `WritingEditor` jawne, anulowalne `insertParagraph` obsługuje warunek `event.
 
 Przy stylu pre-wrap Chromium może reprezentować końcowy pusty wiersz przez BR albo osobny węzeł tekstowy LF. Placeholder bywa zagnieżdżony w formatowaniu lub znaczniku podświetlenia. `htmlToMarkdown()`, `markdownToHTML()` i `rtfSceneText()` wspólnie odpowiadają za zachowanie dokładnej liczby końców wierszy. Sprawdzaj ich współpracę na rzeczywistym interfejsie aplikacji.
 
+Zgłoszenie z 29 grudnia dotyczyło powrotu do Atramentu po zewnętrznej zmianie aktualnie edytowanego pliku. APK 2.0.1 pozostawiał zapamiętaną treść. Tester odtworzył to po HOME bez zmiany procesu ani Activity, zarówno dla TXT, jak i RTF. Nie aktualizowała się także ochrona po dodaniu przypisu do RTF bez zmiany widocznego tekstu.
+
+Obsługa `atramentResume` odczytuje aktywny plik, a w widoku całości pliki Struktury. Korzysta z sygnałów focus i visibilitychange oraz natywnych onResume i onWindowFocusChanged. Czeka na zapis rozpoczęty przy przejściu w tło, łączy zbieżne sygnały, chroni niezapisane edycje i kompozycję IME. Wynik opóźnionego odczytu jest odrzucany po kolejnym przejściu w tło; następny powrót uruchamia nowy odczyt. W trakcie testów znaleziono i naprawiono właśnie ten dodatkowy wyścig. Zmiany dotyczą `static/app.js`, `static/scrivener-ui.js` i `MainActivity.java`.
+
 Najważniejsze pliki i ich odpowiedzialności są następujące.
 
 | Obszar | Pliki |
@@ -71,7 +75,9 @@ Najważniejsze pliki i ich odpowiedzialności są następujące.
 
 Ostatni pełny test APK zakończył się kodem 0 na emulatorze Nexus 7 z Androidem 15. Po powrocie do pierwszego projektu wynik wynosił 8/500 i 13 słów rękopisu. Drugi zachował 4/100 i 9 słów. Sprawdzono rzeczywiste bajty źródeł SAF, sprzętowy Enter, ekranowy Enter po słowie bez kropki, Unicode RTF, restart i ponowną edycję.
 
-Dowody są w lokalnym logu `.test-artifacts/android-writing-2.0.1.log`, identyfikującym końcowy APK jego sumą. Kończy się komunikatem `PASS native goals, TXT/RTF, KEYCODE_ENTER, LatinIME, project switching and restart` oraz `exit_code 0`. Zrzuty są w `.test-artifacts/android-writing-{txt,rtf,ime,ime-enter}.png`. Końcowe testy przeglądarkowe są w `browser-ime-fix.log` i `tablet-ime-fix.log` w tym samym katalogu. Log ze starszego, błędnego kandydata zachowano osobno w `android-writing-2.0.1-900800-before-ime.log`.
+Dowody są w lokalnym logu `.test-artifacts/android-writing-2.0.2.log`, identyfikującym końcowy APK jego sumą. Kończy się komunikatem `PASS native goals, TXT/RTF, KEYCODE_ENTER, LatinIME, project switching and restart` oraz `exit_code 0`. Zrzuty są w `.test-artifacts/android-writing-{txt,rtf,ime,ime-enter}.png`. Testy przeglądarkowe tabletu, pisania i statystyk przeszły; logi to `tablet-resume-2.0.2.log`, `writing-resume-2.0.2.log` i `stats-resume-2.0.2.log` w tym samym katalogu.
+
+Test nowego zgłoszenia także zakończył się kodem 0; log `.test-artifacts/android-resume-2.0.2.log` identyfikuje ten sam końcowy APK. Cztery powroty po podmianie źródła zachowały PID 2885 i Activity 441e0f6. Wszystkie odczytały aktualny plik i ochronę RTF. Końcowy znacznik to `PASS same Activity after HOME, TXT/RTF refresh, RTF protection and editing the new version`. Starszy APK 2.0.1 nie przeszedł tego scenariusza; dowód jest w `android-resume-baseline.log`.
 
 Trwałe regresje uruchamia się z katalogu repozytorium.
 
@@ -81,18 +87,22 @@ python -X utf8 tests/browser_checks.py
 python -X utf8 tests/android_tablet_checks.py
 python -X utf8 tests/android_writing_checks.py
 python -X utf8 tests/writing_stats_checks.py
+python -X utf8 tests/android_resume_checks.py
 ```
 
 `android_writing_checks.py` obejmuje wszystkie role Struktury, dwa projekty, dokładne LF w TXT i RTF, końcowe Entery, puste źródła, pogrubienie, wklejenie CRLF, zastępcze podświetlanie nazw oraz kolejność zdarzeń IME. `writing_stats_checks.py` sprawdza dodatkowo północ, zmianę czasu, ujemny wynik dnia, undo/redo i trwałość celu. `browser_checks.py` obejmuje źródła, mapowania, konflikty, komentarze i zapis w tle.
+
+`android_resume_checks.py` ma dziesięć scenariuszy: sygnały wznowienia i selektywny odczyt, RTF i uprawnienia, cały rękopis, niezapisane edycje, pisanie podczas odczytu, oczekiwanie na zapis w tle, IME przed odczytem i w jego trakcie, błąd odczytu podczas IME oraz drugi powrót przed zakończeniem pierwszego odczytu. Wszystkie przeszły; log to `.test-artifacts/android-resume-browser-final.log`.
 
 Testy natywne wymagają uruchomionego, wydzielonego AVD `Atrament_Api35` na `emulator-5586`. Parametry to Nexus 7 2013, AOSP Android 15/API 35, rozdzielczość 1200 × 1920, DPI 320 i klawiatura AOSP LatinIME w układzie English (US). Test pisania używa współrzędnych klawiszy, dlatego te ustawienia mają znaczenie. Konfigurację i polecenia uruchomienia AVD zawiera [native/README.md](../native/README.md#testy-tabletu-z-androidem). Emulator po ostatnich testach został zamknięty.
 
 ```powershell
 python -X utf8 tests/android_emulator_checks.py
 python -X utf8 tests/android_writing_emulator.py
+python -X utf8 tests/android_resume_emulator.py
 ```
 
-Oba skrypty przyjmują opcjonalną ścieżkę do APK. Testy tworzą własne katalogi 00Atrament… i sprawdzają nazwę emulatora. `android_emulator_checks.py` obejmuje ponadto zmianę nazwy, duże pliki obok i konflikt zapisu. Fizycznego tabletu, innych klawiatur, w tym Gboard, oraz innych dostawców SAF nie sprawdzono w ostatnim przebiegu.
+Wszystkie trzy skrypty przyjmują opcjonalną ścieżkę do APK. Testy tworzą własne katalogi 00Atrament… i sprawdzają nazwę emulatora. `android_emulator_checks.py` obejmuje ponadto zmianę nazwy, duże pliki obok i konflikt zapisu. `android_resume_emulator.py` przechodzi na ekran główny, podmienia źródło przez ADB i wraca do tej samej Activity. Sprawdza TXT, treść i ochronę RTF, niezmienione bajty pliku po odświeżeniu, dalszą edycję i zerowy przyrost statystyki od samych zmian zewnętrznych. Fizycznego tabletu, innych klawiatur, w tym Gboard, oraz innych dostawców SAF nie sprawdzono w ostatnim przebiegu.
 
 Podczas dalszej pracy stosuj podział ról zgodny z intencją użytkownika.
 
@@ -109,7 +119,7 @@ python -X utf8 -c "from tools import build_android as build; build.OUTPUT=build.
 python -X utf8 tests/android_writing_emulator.py .build-work/android-candidate/Atrament-Android-tablet.apk
 ```
 
-Przed przekazaniem kolejnego APK sprawdź numer wersji, zgodność wszystkich zasobów static/ i templates/ ze źródłami, podpis, wyrównanie i SHA-256. Test oraz raport muszą identyfikować tę samą binarkę. Dopiero sprawdzony kandydat powinien trafić do installers/android wraz z aktualnymi SHA256SUMS.txt, CERTIFICATE.txt i BUILD-REPORT.json. Numer kodowy następnej aktualizacji powinien być większy od 7. Przy zmianach powłoki przeglądarkowej uwzględnij aktualizację wersji cache w static/sw.js, obecnie v34.
+Przed przekazaniem kolejnego APK sprawdź numer wersji, zgodność wszystkich zasobów static/ i templates/ ze źródłami, podpis, wyrównanie i SHA-256. Test oraz raport muszą identyfikować tę samą binarkę. Dopiero sprawdzony kandydat powinien trafić do installers/android wraz z aktualnymi SHA256SUMS.txt, CERTIFICATE.txt i BUILD-REPORT.json. Numer kodowy następnej aktualizacji powinien być większy od 8. Przy zmianach powłoki przeglądarkowej uwzględnij aktualizację wersji cache w static/sw.js, obecnie v35.
 
 `tools/check_packages.py` sprawdza jednocześnie Windows i Android. Jego pełne uruchomienie wymaga wcześniejszego zbudowania obu pakietów z bieżących źródeł. W ostatnim zadaniu ponownie zbudowano i wydano Androida. Windows i Linux zachowują pakiety z poprzednich wydań, a wspólne źródła interfejsu zawierają nowsze poprawki.
 

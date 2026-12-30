@@ -1,0 +1,534 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="The illustrated English user guide for Atrament 2.0.2 on Android tablets.">
+  <title>Atrament — Android User Guide (English)</title>
+  <style>
+    @page { size: A4; margin: 0; }
+    :root { --ink:#233d36; --muted:#60716b; --green:#245448; --line:#d6dfd8; --wash:#edf3ed; }
+    * { box-sizing:border-box; }
+    html { background:#e2e7e2; }
+    body { margin:0; color:#26352f; font:10.4pt/1.48 "Segoe UI",Arial,sans-serif; counter-reset:folio; }
+    .page { width:210mm; height:297mm; padding:19mm 17mm 19mm; position:relative; background:#fffefa; counter-increment:folio; break-after:page; margin:0 auto 6mm; }
+    .page:last-child { break-after:auto; }
+    .running { position:absolute; top:8mm; left:17mm; right:17mm; font-size:7.4pt; letter-spacing:1.6px; color:var(--muted); border-bottom:1px solid var(--line); padding-bottom:2.5mm; }
+    .footer { position:absolute; left:17mm; right:17mm; bottom:8mm; border-top:1px solid var(--line); padding-top:2.5mm; display:flex; justify-content:space-between; color:var(--muted); font-size:7.6pt; }
+    .footer::after { content:counter(folio,decimal-leading-zero) " / 16"; }
+    h1 { font:normal 27pt/1.12 Georgia,serif; color:var(--ink); margin:1.7mm 0 3mm; letter-spacing:-.7px; }
+    h2 { font:600 12.5pt/1.3 "Segoe UI",Arial,sans-serif; color:var(--green); margin:4.5mm 0 2mm; }
+    h3 { font-size:10.4pt; color:var(--green); margin:3mm 0 1.2mm; }
+    p { margin:0 0 2.7mm; }
+    .eyebrow { color:var(--green); font-size:8pt; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; margin:0; }
+    .lead { color:var(--muted); font-size:11.2pt; line-height:1.45; margin-bottom:4mm; }
+    strong { font-weight:650; }
+    a { color:var(--green); text-decoration:none; }
+    ol,ul { padding-left:5mm; margin:1.5mm 0 3mm; }
+    li { padding-left:1mm; margin:0 0 2mm; }
+    li::marker { color:var(--green); font-weight:700; }
+    .two { display:grid; grid-template-columns:1fr 1fr; gap:7mm; align-items:start; }
+    .two > * { min-width:0; }
+    .phone-grid { display:grid; grid-template-columns:79mm 1fr; gap:7mm; align-items:start; }
+    .phone-grid figure { margin-top:3mm; }
+    .phone-grid h2:first-child { margin-top:3mm; }
+    .phone-grid p,.phone-grid li { font-size:10pt; }
+    .callout { background:var(--wash); border-left:3px solid var(--green); padding:3mm 4mm; margin:3mm 0; font-size:10pt; }
+    .callout p:last-child { margin-bottom:0; }
+    .warn { background:#f7f0e2; border-left-color:#957030; }
+    figure { margin:4mm 0 3.2mm; break-inside:avoid; }
+    figure img { display:block; width:100%; height:auto; border:1px solid var(--line); border-radius:2mm; }
+    figcaption { color:var(--muted); font-size:8pt; line-height:1.4; margin-top:1.7mm; }
+    figcaption b { color:var(--green); }
+    .small { font-size:9pt; }
+    .muted { color:var(--muted); }
+    table { border-collapse:collapse; width:100%; margin:2mm 0 3mm; font-size:9.5pt; line-height:1.4; }
+    th { text-align:left; color:var(--green); background:var(--wash); font-weight:650; }
+    td,th { padding:2mm 2.6mm; border-bottom:1px solid var(--line); vertical-align:top; }
+    td:first-child { width:31%; }
+    .compact td,.compact th { padding:1.5mm 2.2mm; font-size:9pt; }
+    code { font:9pt/1.4 Consolas,"Courier New",monospace; color:#304c43; overflow-wrap:anywhere; }
+    pre { font:10pt/1.65 Consolas,"Courier New",monospace; background:var(--wash); padding:4mm 5mm; margin:3mm 0; border-radius:2mm; }
+    kbd { font:9pt "Segoe UI",Arial,sans-serif; padding:.3mm 1.4mm; border:1px solid var(--line); border-radius:1mm; background:#fff; white-space:nowrap; }
+    .toc { list-style:none; padding:0; margin:0; }
+    .toc li { margin:0; padding:0; }
+    .toc a { display:flex; justify-content:space-between; gap:2mm; padding:1.45mm 0; border-bottom:1px solid var(--line); font-size:9.5pt; }
+    .toc span:last-child { color:var(--muted); }
+    .cover { background:#ecf2e9; }
+    .cover .running { border-bottom-color:#b9cbbd; }
+    .wordmark { font:bold 46pt/1 Georgia,serif; letter-spacing:-2px; color:#214b40; margin:6mm 0 9mm; }
+    .cover h1 { font-size:38pt; margin-top:0; }
+    .cover .lead { max-width:142mm; margin-bottom:6mm; font-size:13pt; }
+    .cover figure { margin-top:6mm; }
+    .cover figure img { box-shadow:0 1.5mm 4mm #233d3615; }
+    .cover-meta { margin-top:6mm; display:flex; justify-content:space-between; gap:5mm; border-top:1px solid #b9cbbd; padding-top:4mm; color:#4c6457; font-size:9pt; }
+    .cover-note { font-size:8.5pt; color:#4c6457; margin-top:3mm; }
+    .pathline { color:var(--green); font-weight:650; }
+    @media print { html { background:white; } .page { margin:0; } }
+  </style>
+</head>
+<body>
+
+<section class="page cover" id="cover">
+  <div class="running">ATRAMENT / A WRITING STUDIO</div>
+  <div class="page-content">
+    <div class="wordmark">atrament</div>
+    <p class="eyebrow">English edition · Android tablets</p>
+    <h1>Your writing studio.<br>Your user guide.</h1>
+    <p class="lead">Open your Scrivener text folder, organise your story and keep writing on your tablet.</p>
+    <figure>
+      <img src="screenshots/workspace.png" alt="Atrament on an Android tablet, with the story structure on the left and the scene The letter in the editor.">
+      <figcaption>The Harbour Letters — a fictional project used throughout this guide.</figcaption>
+    </figure>
+    <div class="cover-meta"><span><strong>Application</strong><br>Atrament 2.0.2 · version code 8</span><span><strong>Platform</strong><br>Android 8.0+ · tablet, 600 dp+</span><span><strong>Guide edition</strong><br>29 December 2026</span></div>
+    <p class="cover-note">Illustrated with actual screenshots of the signed Android APK running on an Android 15 tablet emulator. System dialogs and keyboard layouts may look different on your device.</p>
+  </div>
+  <div class="footer"><span>Android user guide · English</span></div>
+</section>
+
+<section class="page" id="quick-start">
+  <div class="running">ATRAMENT / GETTING STARTED</div>
+  <div class="page-content">
+    <p class="eyebrow">Start here</p>
+    <h1>Your first writing session</h1>
+    <p class="lead">Atrament works locally with a folder of Scrivener TXT and RTF files. You can write offline without signing in.</p>
+    <ol>
+      <li><strong>Install the APK</strong> on a compatible Android tablet.</li>
+      <li><strong>Copy your text folder</strong> to the tablet, keeping <code>Draft</code> and <code>Notes</code> together.</li>
+      <li>Choose <strong>Scrivener → Open Scrivener folder…</strong> and allow access to the parent folder.</li>
+      <li><strong>Map the files</strong> to scenes, chapters, characters, places or general notes.</li>
+      <li><strong>Tap a scene and write.</strong> Tap <strong>Save</strong> or the check mark to save immediately.</li>
+      <li><strong>Back up the whole folder</strong> before transferring it to another device.</li>
+    </ol>
+    <div class="callout"><strong>Save writes to your source files.</strong> Manual saving and autosave update the TXT/RTF files you opened. Keep a separate copy of the folder before your first editing session.</div>
+    <h2>Find a task</h2>
+    <div class="two">
+      <nav aria-label="Contents, first half"><ul class="toc">
+        <li><a href="#installation"><span>Install &amp; prepare your files</span><span>03</span></a></li>
+        <li><a href="#open-folder"><span>Open a Scrivener folder</span><span>04</span></a></li>
+        <li><a href="#mapping"><span>Map files to your story</span><span>05</span></a></li>
+        <li><a href="#workspace"><span>Find your way around</span><span>06</span></a></li>
+        <li><a href="#writing"><span>Write &amp; edit on a tablet</span><span>07</span></a></li>
+        <li><a href="#structure"><span>Structure &amp; whole manuscript</span><span>08</span></a></li>
+        <li><a href="#cards"><span>Characters &amp; places</span><span>09</span></a></li>
+      </ul></nav>
+      <nav aria-label="Contents, second half"><ul class="toc">
+        <li><a href="#notes"><span>Scene notes &amp; comments</span><span>10</span></a></li>
+        <li><a href="#whiteboard"><span>Whiteboard &amp; attachments</span><span>11</span></a></li>
+        <li><a href="#goals"><span>Word counts &amp; daily goals</span><span>12</span></a></li>
+        <li><a href="#appearance"><span>Appearance &amp; focus mode</span><span>13</span></a></li>
+        <li><a href="#saving"><span>Saving &amp; external changes</span><span>14</span></a></li>
+        <li><a href="#backups"><span>Backups &amp; device transfer</span><span>15</span></a></li>
+        <li><a href="#help"><span>Troubleshooting &amp; shortcuts</span><span>16</span></a></li>
+      </ul></nav>
+    </div>
+    <p class="small muted" style="margin-top:5mm">This guide uses the English interface labels. If your project opens in another language, go to <strong>Settings → Interface language → English</strong>. The language can be different for each project.</p>
+  </div>
+  <div class="footer"><span>Quick start &amp; contents</span></div>
+</section>
+
+<section class="page" id="installation">
+  <div class="running">ATRAMENT / GETTING STARTED</div>
+  <div class="page-content">
+    <p class="eyebrow">01 / Set up</p>
+    <h1>Install &amp; prepare your files</h1>
+    <h2>What you need</h2>
+    <p>An Android tablet running <strong>Android 8.0 or later</strong>, a screen with a smallest width of at least <strong>600 dp</strong>, and an up-to-date Android System WebView. A Google account and Google Play services are not required.</p>
+    <h2>Install Atrament</h2>
+    <ol>
+      <li>Copy <code>Atrament-Android-tablet.apk</code> to the tablet.</li>
+      <li>Open the APK in your file manager. If Android asks, allow that file manager to install apps from this source. The wording varies by device.</li>
+      <li>Tap <strong>Install</strong>, then open <strong>Atrament</strong> from your app list.</li>
+    </ol>
+    <p class="small">For an update, install the new APK over the existing installation. Android requires the signing certificate to match. If it reports an incompatible update, export your backups and copy the source folder before considering an uninstall. Uninstalling removes Atrament’s private history and settings.</p>
+    <h2>Bring your Scrivener text folder</h2>
+    <p>Prepare a folder of exported or externally synchronised Scrivener text files on your computer, then copy that folder to the tablet. For example:</p>
+    <pre>The Harbour Letters/
+  Draft/
+    01 Act I [1].txt
+    02 Chapter One [2].txt
+    03 The letter [3].txt
+    04 At the station [4].rtf
+  Notes/
+    05 Eleanor Vale [5].txt
+    atrament.json  ← created by Atrament</pre>
+    <p>Atrament reads TXT/RTF files directly in the selected folder and in its <code>Draft</code> and <code>Notes</code> subfolders. A flat folder of TXT files also works. Other subfolders are not scanned.</p>
+    <div class="callout"><strong>Choose the text folder.</strong> Atrament opens Scrivener text exports or text sync folders. It does not open the internal <code>.scriv</code> project package or a <code>.scrivx</code> file, and it does not provide Google Drive integration.</div>
+  </div>
+  <div class="footer"><span>Installation &amp; source files</span></div>
+</section>
+
+<section class="page" id="open-folder">
+  <div class="running">ATRAMENT / GETTING STARTED</div>
+  <div class="page-content">
+    <p class="eyebrow">02 / Connect your folder</p>
+    <h1>Open a Scrivener folder</h1>
+    <p class="lead">Give Atrament access to the folder containing your text files.</p>
+    <figure>
+      <img src="screenshots/folder-picker.png" alt="Android folder picker showing the Draft and Notes folders and the Use this folder button.">
+      <figcaption><b>Figure 1.</b> Android’s folder picker. Select the parent folder containing both <code>Draft</code> and <code>Notes</code>, then tap <strong>Use this folder</strong>.</figcaption>
+    </figure>
+    <ol>
+      <li>Tap <strong>Scrivener</strong> in the sidebar, then <strong>Open Scrivener folder…</strong>. On a first launch, the Scrivener menu opens automatically.</li>
+      <li>In Android’s picker, navigate to your project’s text folder. Open it so that <code>Draft</code> and <code>Notes</code> are visible, as above.</li>
+      <li>Tap <strong>Use this folder</strong> and approve the access request with <strong>Allow</strong>. Atrament needs permission to read and write.</li>
+      <li>For a new folder, complete the mapping form on the next page. If the folder already contains a valid <code>Notes/atrament.json</code>, Atrament restores its saved setup and reads the current text from disk.</li>
+    </ol>
+    <div class="callout"><strong>Permission is remembered.</strong> You do not need to grant access to the tablet’s entire storage. If access is lost, select the same folder again through the Scrivener menu.</div>
+    <p class="small muted">A folder containing new source files prompts you to map those files. When switching to another folder, Atrament saves pending edits in the current project before opening the picker.</p>
+  </div>
+  <div class="footer"><span>Opening a folder</span></div>
+</section>
+
+<section class="page" id="mapping">
+  <div class="running">ATRAMENT / GETTING STARTED</div>
+  <div class="page-content">
+    <p class="eyebrow">03 / Organise imported files</p>
+    <h1>Map files to your story</h1>
+    <figure>
+      <img src="screenshots/mapping.png" alt="The file mapping form with project title, Suggest file types, and columns for original file, type, title and parent.">
+      <figcaption><b>Figure 2.</b> The mapping form. The file list scrolls vertically; review every row, including those below the visible area.</figcaption>
+    </figure>
+    <p>Enter a <strong>Project title</strong>. For each file, choose its <strong>Type</strong>, display <strong>Title</strong> and <strong>Place under</strong> parent. <strong>Suggest file types</strong> fills in suggestions; check them before continuing.</p>
+    <table class="compact">
+      <thead><tr><th>Type</th><th>Where it appears</th></tr></thead>
+      <tbody>
+        <tr><td>Act / part, Chapter, Group</td><td>Containers in Structure; their text also belongs to the manuscript.</td></tr>
+        <tr><td>Scene</td><td>An editable text in Structure, under the parent you choose.</td></tr>
+        <tr><td>Character / Place</td><td>A card with a description in Characters or Places.</td></tr>
+        <tr><td>Character folder / Place folder</td><td>A group for related cards.</td></tr>
+        <tr><td>General note</td><td>A project-wide note in Whiteboard.</td></tr>
+        <tr><td>Other</td><td>A readable reference file with editing disabled.</td></tr>
+      </tbody>
+    </table>
+    <p class="small">Chapters normally follow the latest act; scenes follow the latest act or chapter. Review the parent field and adjust it when needed. A parent can appear later in the list. Circular parent links are rejected.</p>
+    <p class="small">Tap <strong>Create new project</strong> to finish linking this folder. To revise assignments later, use <strong>Scrivener → Change file mapping…</strong>. Unassigned files go to <strong>Other</strong> and remain read-only.</p>
+  </div>
+  <div class="footer"><span>File types &amp; mapping</span></div>
+</section>
+
+<section class="page" id="workspace">
+  <div class="running">ATRAMENT / EVERYDAY WRITING</div>
+  <div class="page-content">
+    <p class="eyebrow">04 / The main screen</p>
+    <h1>Find your way around</h1>
+    <figure>
+      <img src="screenshots/workspace.png" alt="The Atrament writing workspace showing the project sidebar, formatting toolbar, scene text and save status.">
+      <figcaption><b>Figure 3.</b> The writing workspace in landscape orientation. The active scene is highlighted in the sidebar.</figcaption>
+    </figure>
+    <table>
+      <tbody>
+        <tr><td><strong>Left sidebar</strong></td><td>Project card, search, Scrivener menu and story sections. Tap a title to open it. Tap a section heading to expand or collapse it.</td></tr>
+        <tr><td><strong>Top row</strong></td><td>Current location, daily writing counter, local save indicator, Save/check mark and Contrast.</td></tr>
+        <tr><td><strong>Formatting toolbar</strong></td><td>Paragraph style, bold/italic, undo/redo, clipboard tools, notes, highlights, TXT download and focus mode.</td></tr>
+        <tr><td><strong>Writing area</strong></td><td>Current title and editable text. The three-dot button opens file properties.</td></tr>
+        <tr><td><strong>Bottom status bar</strong></td><td>Save status, current text’s word and character counts, and text zoom controls.</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Search story elements…</strong> filters items in the sidebar. Clear the search field to show everything again. Scroll the sidebar to reach Characters, Places, Whiteboard and Other.</p>
+    <p class="small muted">On a narrower layout, use the menu button to reveal the sidebar if it is hidden. In landscape, drag the divider to adjust its width. Some toolbar buttons require a horizontal swipe when space is limited.</p>
+  </div>
+  <div class="footer"><span>Workspace &amp; navigation</span></div>
+</section>
+
+<section class="page" id="writing">
+  <div class="running">ATRAMENT / EVERYDAY WRITING</div>
+  <div class="page-content">
+    <p class="eyebrow">05 / Write on your tablet</p>
+    <h1>Write, select &amp; edit</h1>
+    <div class="phone-grid">
+      <figure>
+        <img src="screenshots/keyboard.png" alt="Atrament in portrait orientation with the Android keyboard open and both scenes still visible in the sidebar.">
+        <figcaption><b>Figure 4.</b> Portrait orientation leaves room for the keyboard, text and scene navigation.</figcaption>
+      </figure>
+      <div>
+        <h2>Enter and revise text</h2>
+        <ol>
+          <li>Tap a scene in <strong>Structure</strong> or <strong>Files</strong>, then tap its text.</li>
+          <li>Type with the screen keyboard or a connected keyboard. One <strong>Enter</strong> adds one line break in TXT or one paragraph in RTF. Two add a blank line.</li>
+          <li>Long-press text to select it. Use Android’s selection menu or the toolbar to copy, cut and paste.</li>
+          <li>Tap <strong>Save</strong>/the check mark. Confirm that the status shows a successful save.</li>
+        </ol>
+        <h2>Use the toolbar</h2>
+        <p>Choose a paragraph style, or select text and tap <strong>B</strong> or <strong>I</strong>. Use the curved arrows to undo or redo. <strong>Paste</strong> inserts plain text at the cursor.</p>
+        <p>When the keyboard is open, swipe the toolbar sideways to reach additional tools. Commit the current keyboard suggestion before tapping another scene to continue writing there.</p>
+        <p>The <strong>↓ Download TXT</strong> tool saves a text copy through Android’s save dialog. It is separate from saving changes to the linked source folder.</p>
+      </div>
+    </div>
+    <p class="small muted">TXT formatting uses Markdown markers. Font family, text size and zoom are preferences for the editor view.</p>
+    <div class="callout warn"><strong>RTF is edited as text.</strong> RTF saves preserve Unicode text and paragraphs, but do not reproduce font styling. Files with embedded objects or footnotes are protected from editing. See <a href="#saving">page 14</a>.</div>
+  </div>
+  <div class="footer"><span>Text editing &amp; keyboard</span></div>
+</section>
+
+<section class="page" id="structure">
+  <div class="running">ATRAMENT / EVERYDAY WRITING</div>
+  <div class="page-content">
+    <p class="eyebrow">06 / Build the manuscript</p>
+    <h1>Structure &amp; continuous writing</h1>
+    <figure>
+      <img src="screenshots/manuscript.png" alt="Whole manuscript editing in Atrament, with source texts arranged in story order and separated by dashed lines.">
+      <figcaption><b>Figure 5.</b> <strong>Edit whole manuscript</strong> combines Structure texts into one editing view. Dashed lines mark source-file boundaries.</figcaption>
+    </figure>
+    <div class="two">
+      <div>
+        <h2>Add or arrange story items</h2>
+        <p>Tap <strong>+</strong> next to <strong>Structure</strong>. Enter a title, choose the item type and its parent, then tap <strong>Save item</strong>.</p>
+        <p>A new scene can reference an existing file or create its own TXT file. In an open linked project, new source texts are saved into the project’s <code>Draft</code> or <code>Notes</code> folder.</p>
+        <p>Use an item’s <strong>three-dot button</strong> to change its title, parent or position in the group. To change the role of an existing source file, use <strong>Change file mapping…</strong>.</p>
+      </div>
+      <div>
+        <h2>Edit the whole manuscript</h2>
+        <p>Tap <strong>Edit whole manuscript</strong>, beside <strong>Scrivener</strong>. All texts in Structure appear in tree order, including text belonging to acts, chapters and groups.</p>
+        <p>Edit normally. Moving the cursor into another source text queues a save of pending changes. File boundaries are retained; the dashed separator is not saved into your files.</p>
+        <p>Tap the same button again, or choose a file in the sidebar, to return to a single file. Character cards, place cards, Whiteboard and Other are excluded from this view.</p>
+      </div>
+    </div>
+    <p class="small muted">Removing an item in Atrament does not delete the original source file from disk. Back up your folder before changing many mappings or reorganising a project.</p>
+  </div>
+  <div class="footer"><span>Structure &amp; whole manuscript</span></div>
+</section>
+
+<section class="page" id="cards">
+  <div class="running">ATRAMENT / STORY REFERENCE</div>
+  <div class="page-content">
+    <p class="eyebrow">07 / Keep your story consistent</p>
+    <h1>Characters &amp; places</h1>
+    <figure>
+      <img src="screenshots/character.png" alt="A character card for Eleanor Vale, with name, story role, aliases and description fields.">
+      <figcaption><b>Figure 6.</b> A character card. Aliases identify names used in your manuscript. Scroll inside the dialog for Description and Save card.</figcaption>
+    </figure>
+    <ol>
+      <li>Scroll to <strong>Characters</strong> or <strong>Places</strong> in the sidebar and tap its <strong>+</strong> button. Tap an existing card to edit it.</li>
+      <li>Enter the <strong>Full name</strong> or <strong>Place name</strong>. For a character, select a role in the story: Main, Supporting or Minor.</li>
+      <li>Add <strong>Aliases and name forms</strong>, separated by commas or new lines. For example, a card named “Eleanor Vale” can include “Eleanor”.</li>
+      <li>Write a <strong>Description</strong>, then tap <strong>Save card</strong>.</li>
+    </ol>
+    <h2>See names in context</h2>
+    <p>With <strong>Highlights</strong> enabled, recognised character and place names are marked in your text. Matching is case-insensitive. Open a card from the sidebar to review its details. Use the toolbar’s <strong>Highlights</strong> button or the Settings checkbox to toggle this feature.</p>
+    <p class="small">A source file mapped as Character or Place supplies that card’s description. New descriptions in a linked project receive TXT sources. Aliases and card details are kept with the project in <code>Notes/atrament.json</code>.</p>
+    <p class="small muted">Deleting a card removes its reference details and highlights; the words in your manuscript stay in place.</p>
+  </div>
+  <div class="footer"><span>Reference cards &amp; highlights</span></div>
+</section>
+
+<section class="page" id="notes">
+  <div class="running">ATRAMENT / STORY REFERENCE</div>
+  <div class="page-content">
+    <p class="eyebrow">08 / Leave yourself a comment</p>
+    <h1>Scene notes &amp; text comments</h1>
+    <figure>
+      <img src="screenshots/notes.png" alt="The Notes panel beside a scene, displaying a comment attached to a quoted passage.">
+      <figcaption><b>Figure 7.</b> The Notes panel holds comments for the active text. A text note includes the passage it refers to.</figcaption>
+    </figure>
+    <div class="two">
+      <div>
+        <h2>Comment on a passage</h2>
+        <ol>
+          <li>Select the passage in the editor.</li>
+          <li>Tap the <strong>pencil +</strong> tool to add a note.</li>
+          <li>Keep <strong>Attach the note to the selected text</strong> checked.</li>
+          <li>Enter your comment and tap <strong>Save note</strong>.</li>
+        </ol>
+        <p>For a note about the whole scene, add a note with no text selected. It appears as a <strong>Scene note</strong>.</p>
+      </div>
+      <div>
+        <h2>Review and manage notes</h2>
+        <p>Tap <strong>Notes</strong> on the toolbar to show or hide the panel. Its count tells you how many notes belong to the active file.</p>
+        <p>Use a note’s passage link to jump back to its text. Open the note to revise or delete it. Deleting a note keeps the scene text unchanged.</p>
+        <p>When space allows, drag the panel divider to change its width. In whole manuscript view, notes follow the source text containing the cursor.</p>
+      </div>
+    </div>
+    <div class="callout"><strong>If a passage is removed, the comment stays.</strong> Atrament flags a note whose original passage has been replaced or deleted, so that you can review it.</div>
+    <p class="small muted">Comments are Atrament project data stored in <code>Notes/atrament.json</code>. They are not inserted into the original TXT/RTF text as Scrivener comments.</p>
+  </div>
+  <div class="footer"><span>Notes &amp; passage comments</span></div>
+</section>
+
+<section class="page" id="whiteboard">
+  <div class="running">ATRAMENT / STORY REFERENCE</div>
+  <div class="page-content">
+    <p class="eyebrow">09 / Collect ideas</p>
+    <h1>Whiteboard &amp; attachments</h1>
+    <figure>
+      <img src="screenshots/whiteboard.png" alt="The upper part of a Whiteboard note called Research plan, with a title and project-wide research tasks.">
+      <figcaption><b>Figure 8.</b> A project-wide research plan. Scroll inside this dialog to reach Save, Delete and Download .txt.</figcaption>
+    </figure>
+    <div class="two">
+      <div>
+        <h2>Create a general note</h2>
+        <ol>
+          <li>Scroll to <strong>Whiteboard</strong> and tap its <strong>+</strong> button.</li>
+          <li>Enter a <strong>Title</strong> and your <strong>Note text</strong>.</li>
+          <li>Tap <strong>Save</strong>.</li>
+        </ol>
+        <p>Tap a note title to reopen it. Use <strong>Download .txt</strong> or its down arrow to save a separate copy through Android’s document dialog.</p>
+        <p>In a linked project, new general notes receive TXT source files. A source mapped as <strong>General note</strong> also appears here.</p>
+      </div>
+      <div>
+        <h2>Keep research files</h2>
+        <ol>
+          <li>Tap <strong>Attach files…</strong> under Whiteboard.</li>
+          <li>Choose one or more files in Android’s document picker.</li>
+          <li>Tap an attachment to see its details. Choose <strong>Download TXT</strong> / the download button to save the original file, then open it in a suitable app.</li>
+        </ol>
+        <p>The attachment dialog’s download label may say “Download TXT”; attachments retain their original file type and bytes.</p>
+      </div>
+    </div>
+    <p class="small muted">Attachments are stored with Atrament’s project data. Removing an item creates a local history backup first. Copies already saved elsewhere on disk remain.</p>
+  </div>
+  <div class="footer"><span>Project-wide notes &amp; research</span></div>
+</section>
+
+<section class="page" id="goals">
+  <div class="running">ATRAMENT / EVERYDAY WRITING</div>
+  <div class="page-content">
+    <p class="eyebrow">10 / Track your writing</p>
+    <h1>Word counts &amp; daily goals</h1>
+    <figure>
+      <img src="screenshots/writing-goal.png" alt="The Daily writing goal dialog with a Words per day field and an explanation of the net daily word count.">
+      <figcaption><b>Figure 9.</b> Set a goal for the current project. Daily progress is based on the tablet’s local date.</figcaption>
+    </figure>
+    <ol>
+      <li>Tap the counter in the top row, for example <strong>0/500 (162)</strong>.</li>
+      <li>Enter a positive whole number in <strong>Words per day</strong>.</li>
+      <li>Tap <strong>Save</strong>. Leave the field blank to remove the goal; the counter then displays <strong>N</strong>.</li>
+    </ol>
+    <table>
+      <tbody>
+        <tr><td><strong>First number</strong></td><td>Today’s net words: words added minus words deleted in Structure texts. It can be negative.</td></tr>
+        <tr><td><strong>After the slash</strong></td><td>Your goal for the current project, or N when no goal is set.</td></tr>
+        <tr><td><strong>In parentheses</strong></td><td>Words in the whole manuscript, with each source text counted once.</td></tr>
+      </tbody>
+    </table>
+    <p>Scenes and text belonging to acts, chapters and groups in <strong>Structure</strong> contribute to progress. Titles, character and place descriptions, Whiteboard notes and files in <strong>Other</strong> do not.</p>
+    <p class="small muted">Importing an existing manuscript increases its total word count, but does not count as writing done today. Each project keeps its own goal and daily results. The bottom status bar shows counts for the current editing view.</p>
+  </div>
+  <div class="footer"><span>Writing statistics</span></div>
+</section>
+
+<section class="page" id="appearance">
+  <div class="running">ATRAMENT / MAKE IT COMFORTABLE</div>
+  <div class="page-content">
+    <p class="eyebrow">11 / Personalise your studio</p>
+    <h1>Appearance &amp; focus mode</h1>
+    <figure>
+      <img src="screenshots/settings.png" alt="The Your studio settings dialog, with interface language, font, text size, highlights and local history.">
+      <figcaption><b>Figure 10.</b> <strong>Settings</strong> opens “Your studio”. Changes take effect as you choose them. Scroll inside the dialog to reach Local history below.</figcaption>
+    </figure>
+    <div class="two">
+      <div>
+        <h2>Language and text appearance</h2>
+        <p>Tap <strong>Settings</strong> at the bottom of the sidebar. Choose <strong>Interface language</strong>, <strong>Font</strong> and <strong>Text size</strong>. English, Polish, German, French and Spanish are available.</p>
+        <p>The project’s interface language is stored with its folder and restored when you reopen or move it. Before opening a project, language choices are remembered on the device.</p>
+        <p>Use <strong>−</strong> and <strong>+</strong> in the bottom bar to zoom text from 50% to 250%. Tap the percentage to reset to 100%. The top-row <strong>Contrast</strong> button increases legibility.</p>
+      </div>
+      <div>
+        <h2>Write in focus mode</h2>
+        <p>Tap the <strong>four-corner focus icon</strong> at the end of the toolbar. If it is out of view, swipe the toolbar horizontally.</p>
+        <p>Focus mode hides the sidebar and writing tools. Fullscreen is used when available. Tap the top edge of the writing area to show tools again.</p>
+        <p>Tap <strong>Exit fullscreen</strong> or toggle the focus icon to return. With a hardware keyboard, <kbd>Esc</kbd> exits focus mode. Android’s Back button leaves native fullscreen when it is active.</p>
+      </div>
+    </div>
+    <p class="small muted">Appearance settings affect your writing view. RTF output remains text and paragraphs; it does not become a styled typeset document.</p>
+  </div>
+  <div class="footer"><span>Language, readability &amp; focus</span></div>
+</section>
+
+<section class="page" id="saving">
+  <div class="running">ATRAMENT / LOOK AFTER YOUR WORK</div>
+  <div class="page-content">
+    <p class="eyebrow">12 / Understand what is saved</p>
+    <h1>Saving &amp; external changes</h1>
+    <p class="lead">The selected folder is your working copy. A successful save updates the linked source text and Atrament’s project data.</p>
+    <h2>When Atrament saves</h2>
+    <p>Tap <strong>Save</strong>/the check mark, use <kbd>Ctrl</kbd> + <kbd>S</kbd> with a hardware keyboard, or pause typing for autosave. Switching to another text also queues pending changes in the background. You can continue writing while that save finishes.</p>
+    <p>Watch the save status and any error message. To finish a session, dismiss the keyboard if needed, press Android’s <strong>Back</strong> button and choose <strong>Save and close</strong> in Atrament’s close dialog. A save error keeps the app open.</p>
+    <h2>What stays in which file</h2>
+    <table>
+      <thead><tr><th>Location</th><th>Contents</th></tr></thead>
+      <tbody>
+        <tr><td>Original TXT/RTF sources</td><td>Your edited text, using the existing source names and paths. New source texts receive unique TXT files.</td></tr>
+        <tr><td><code>Notes/atrament.json</code></td><td>File mapping, structure, cards, aliases, comments, Whiteboard, attachments, statistics and project language.</td></tr>
+        <tr><td>Private app storage</td><td>Device settings, recovery state, local history and copies of source bytes made before writing.</td></tr>
+      </tbody>
+    </table>
+    <h2>Switching apps and refreshing</h2>
+    <p>When you return to Atrament, it refreshes the open file from disk if there are no pending edits. Whole manuscript view refreshes Structure sources. Reading waits for a save in progress; unfinished typing and unsaved edits are protected.</p>
+    <p>Use <strong>Scrivener → Reload from disk</strong> to reread the folder manually. Opening or reloading uses the current disk text without a differences-approval screen.</p>
+    <div class="callout warn"><strong>If a source changed outside Atrament:</strong> saving may stop to protect the newer disk version. Preserve your Atrament edits with a TXT download or project ZIP before reloading. Then reload the disk version and reconcile the texts. A multi-file save can finish only partly; read the reported result.</div>
+    <p class="small"><strong>Format limits.</strong> TXT preserves supported encoding and line endings. Edited RTF preserves Unicode text and paragraphs, without reproducing font styles. RTF with embedded objects or footnotes is protected from writing. Untouched sources are not rewritten.</p>
+  </div>
+  <div class="footer"><span>Saving, refresh &amp; source protection</span></div>
+</section>
+
+<section class="page" id="backups">
+  <div class="running">ATRAMENT / LOOK AFTER YOUR WORK</div>
+  <div class="page-content">
+    <p class="eyebrow">13 / Keep a copy</p>
+    <h1>Backups &amp; device transfer</h1>
+    <figure>
+      <img src="screenshots/history.png" alt="History on this device, with local backups and ZIP and Restore buttons.">
+      <figcaption><b>Figure 11.</b> <strong>Settings → Local history</strong>. Each backup has a ZIP download; Restore is available for the currently linked project.</figcaption>
+    </figure>
+    <div class="two">
+      <div>
+        <h2>Download or restore a backup</h2>
+        <p>Open <strong>Settings → Local history</strong>. Atrament keeps up to 20 local backups, including startup, project changes and five-minute checkpoints when work has changed.</p>
+        <p>Tap <strong>ZIP</strong> beside a backup and choose where Android should save it. To restore, first open the same Scrivener project, then tap <strong>Restore</strong>. The current version is backed up before restoration.</p>
+        <p>To export the current state, tap the <strong>project card → ↓ Export ZIP</strong>. To restore its ZIP, open the same linked project and use <strong>↑ Import ZIP</strong>.</p>
+      </div>
+      <div>
+        <h2>Continue on another device</h2>
+        <ol>
+          <li><strong>Save</strong> and confirm that it succeeded.</li>
+          <li>Copy the <strong>entire source folder</strong>, including <code>Draft</code>, <code>Notes</code> and <code>Notes/atrament.json</code>.</li>
+          <li>On the other device, choose <strong>Open Scrivener folder…</strong> and select that folder.</li>
+          <li>Atrament restores the saved mapping and project details. Only new source files need mapping.</li>
+        </ol>
+      </div>
+    </div>
+    <div class="callout"><strong>Keep both kinds of backup.</strong> A copy of the whole source folder preserves the original TXT/RTF files. An Atrament ZIP is a project snapshot; it does not replace a byte-for-byte source-folder backup. Private local history does not travel with the folder and is removed when app data is cleared or the app is uninstalled.</div>
+  </div>
+  <div class="footer"><span>Local history, ZIP &amp; moving projects</span></div>
+</section>
+
+<section class="page" id="help">
+  <div class="running">ATRAMENT / QUICK REFERENCE</div>
+  <div class="page-content">
+    <p class="eyebrow">14 / Resolve a problem</p>
+    <h1>Troubleshooting &amp; shortcuts</h1>
+    <table class="compact">
+      <thead><tr><th>What you see</th><th>What to do</th></tr></thead>
+      <tbody>
+        <tr><td><strong>No TXT/RTF files found</strong></td><td>Select the parent text folder. Check for files in its root, Draft or Notes. Internal .scriv/.scrivx projects and deeper subfolders are not supported.</td></tr>
+        <tr><td><strong>Cannot edit a text</strong></td><td>Check whether it is in Other, whether folder access is available, or whether the RTF contains protected objects/footnotes. Use Change file mapping… for an unassigned file.</td></tr>
+        <tr><td><strong>Folder access lost</strong></td><td>Choose the same folder again using Scrivener → Open Scrivener folder… and grant read/write access.</td></tr>
+        <tr><td><strong>A file changed on disk</strong></td><td>Keep your local edits in a downloaded TXT or ZIP. Reload from disk and reconcile the versions before saving again. See page 14.</td></tr>
+        <tr><td><strong>A source is missing</strong></td><td>Check whether the file was moved or renamed outside Atrament. Reopen the folder. Missing sources are not recreated automatically.</td></tr>
+        <tr><td><strong>atrament.json is invalid</strong></td><td>Restore a known-good copy of Notes/atrament.json or the whole folder from a backup. Do not remove the only copy of your project data.</td></tr>
+        <tr><td><strong>New files do not appear</strong></td><td>Use Reload from disk or reopen the folder, then map new files. Confirm that they are in a supported location.</td></tr>
+        <tr><td><strong>Toolbar buttons are missing</strong></td><td>Swipe the toolbar horizontally, rotate the tablet or dismiss the keyboard. Scroll the sidebar to reach lower sections.</td></tr>
+        <tr><td><strong>Today’s result is zero or negative</strong></td><td>It counts net words written today in Structure only. Imports add no daily progress, and deletions subtract words.</td></tr>
+        <tr><td><strong>APK update will not install</strong></td><td>Check Android version and tablet compatibility. Updates require a matching signing certificate. Save external copies before any uninstall.</td></tr>
+      </tbody>
+    </table>
+    <h2>With a hardware keyboard</h2>
+    <table class="compact">
+      <tbody>
+        <tr><td><kbd>Ctrl</kbd> + <kbd>S</kbd></td><td>Save to the linked source folder.</td></tr>
+        <tr><td><kbd>Ctrl</kbd> + <kbd>B</kbd> / <kbd>I</kbd></td><td>Bold / italic in the editor.</td></tr>
+        <tr><td><kbd>Ctrl</kbd> + <kbd>Z</kbd> / <kbd>Y</kbd></td><td>Undo / redo.</td></tr>
+        <tr><td><kbd>Ctrl</kbd> + <kbd>C</kbd> / <kbd>X</kbd> / <kbd>V</kbd></td><td>Copy / cut / paste.</td></tr>
+        <tr><td><kbd>Ctrl</kbd> + <kbd>+</kbd> / <kbd>−</kbd> / <kbd>0</kbd></td><td>Increase / decrease / reset text zoom.</td></tr>
+        <tr><td><kbd>/</kbd> / <kbd>Esc</kbd></td><td>Focus sidebar search when not typing / exit focus mode.</td></tr>
+      </tbody>
+    </table>
+    <p class="small"><strong>Folder limits:</strong> 2,000 source files; 10 MB per source; 100 MB total source text. TXT must be UTF-8 or BOM-marked UTF-16. Keep large research attachments in separate backups as needed.</p>
+    <p class="small muted"><a href="#quick-start">Return to the quick start and contents →</a></p>
+  </div>
+  <div class="footer"><span>Troubleshooting &amp; reference</span></div>
+</section>
+
+</body>
+</html>

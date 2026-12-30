@@ -2,8 +2,10 @@
   "status": "PASS",
   "version": "2.0.0",
   "checks": [
-    "Android DEX, version 2.0.1 (7), current web assets and aligned APK",
+    "Android DEX, version 2.0.2 (8), current web assets and aligned APK",
     "APK v2/v3 signature and original local signing certificate",
+    "Android 15 same-process/activity HOME, external TXT/RTF changes, foreground refresh and RTF protection",
+    "Ten browser foreground regressions: selective reads, pending writes, unsaved edits, IME and repeated resume",
     "Android 15 SAF, separate daily goals, exact TXT and RTF paragraphs and restart",
     "Windows artifact below is retained from the prior build report"
   ],
@@ -18,17 +20,17 @@
       "platform": "android",
       "file": "installers\\android\\Atrament-Android-tablet.apk",
       "bytes": 171099,
-      "sha256": "5e99064412a5e114aa5ebe1b5497bdf9774d452fde391e9701ccd7195e65a265",
-      "version": "2.0.1",
-      "versionCode": 7
+      "sha256": "9c3d4dd44127aab59b2c39a292bccda46c5a9e2a1076b53f88c7a45571d16265",
+      "version": "2.0.2",
+      "versionCode": 8
     }
   ],
   "runtimeTesting": {
     "windows": "Prior native smoke on staged Windows assets and synthetic files",
-    "browser": "Scrivener UI and sources, writing goals, exact newlines, paragraphs, notes, undo/redo, languages and project isolation",
-    "android": "Android 15 Nexus 7 emulator. Real SAF source bytes, separate project goals, scene/chapter/folder text, hardware Enter before compositionend, LatinIME Enter, TXT/RTF and restart"
+    "browser": "Ten foreground refresh and race scenarios; Scrivener UI and sources, writing goals, exact newlines, paragraphs, notes, undo/redo, languages and project isolation",
+    "android": "Android 15 Nexus 7 emulator. Same process and Activity after HOME and external SAF TXT/RTF edits; protection and editing the refreshed RTF. Separate project goals, scene/chapter/folder text, hardware Enter before compositionend, LatinIME Enter, TXT/RTF and restart. Logs: .test-artifacts/android-resume-2.0.2.log and android-writing-2.0.2.log"
   },
-  "androidVersion": "2.0.1",
+  "androidVersion": "2.0.2",
   "checkedPlatforms": [
     "android"
   ]

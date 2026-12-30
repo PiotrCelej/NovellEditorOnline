@@ -384,3 +384,5 @@ export class WritingEditor{
   }
   counts(){const text=this.element.innerText;return {words:wordCount(text),characters:Array.from(text.replace(/\n/g,'')).length};}
 }
+
+

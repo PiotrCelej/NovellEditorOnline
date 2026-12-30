@@ -9,7 +9,7 @@ Otwarcie źródeł zawsze odczytuje tekst z dysku. Zapis ręczny, autozapis i za
 
 Zapis przy zmianie dokumentu działa w tle i łączy oczekujące żądania. Web Worker konwertuje TXT/RTF, liczy SHA-256 i serializuje mapowania. Jeżeli WebView nie wczyta modułu workera, aplikacja wykonuje te same przekształcenia w głównym wątku. Android nadal obsługuje pliki w osobnej kolejce poza wątkiem interfejsu. Windows korzysta z asynchronicznego I/O hosta Electron.
 
-Otwarcie pojedynczego pliku odczytuje tylko wskazane źródło, bez ponownego dekodowania całego katalogu ani odczytu `atrament.json`. Niezapisane edycje mają pierwszeństwo przed odświeżeniem z dysku. Ręczny zapis i zamknięcie czekają na kolejkę.
+Przy otwarciu pojedynczego pliku i powrocie na pierwszy plan aplikacja odczytuje tylko wskazane źródło, bez ponownego dekodowania całego katalogu ani odczytu `atrament.json`. W widoku całości odczyt obejmuje pliki Struktury. Android przekazuje sygnały `onResume` i `onWindowFocusChanged` do wspólnej obsługi wznowienia. Niezapisane edycje mają pierwszeństwo przed odświeżeniem z dysku. Ręczny zapis i zamknięcie czekają na kolejkę.
 
 ## Budowanie na Windows
 
@@ -31,7 +31,7 @@ Pakiety wynikowe:
 - `installers/linux/atrament_2.0.0_amd64.deb`
 - `installers/android/Atrament-Android-tablet.apk`
 
-Android używa SDK 35, AGP 8.9.1, Gradle 8.14.3 i JDK 21. Minimalne API to 26, kod wersji to 7, a wersja APK to 2.0.1. Electron i sumy pobranych środowisk są opisane w `.build-tools/versions.json` i Windows `BUILD.json`.
+Android używa SDK 35, AGP 8.9.1, Gradle 8.14.3 i JDK 21. Minimalne API to 26, kod wersji to 8, a wersja APK to 2.0.2. Electron i sumy pobranych środowisk są opisane w `.build-tools/versions.json` i Windows `BUILD.json`.
 
 Prywatny klucz Androida i hasło pozostają w `.build-tools` i nie są dołączane do pakietów. Zachowaj ich kopię do kolejnych aktualizacji. Publiczny certyfikat znajduje się w `installers/android/CERTIFICATE.txt`.
 
@@ -43,9 +43,13 @@ Test natywny Windows obejmuje rzeczywiste operacje na syntetycznych źródłach,
 
 `python tests/android_writing_checks.py` sprawdza cel dzienny dla tekstów Struktury i niezależność projektów oraz dokładną liczbę nowych wierszy w zapisywanych TXT i RTF.
 
+`python tests/android_resume_checks.py` sprawdza odświeżenie po odzyskaniu fokusu, widoczności i natywnym wznowieniu, selektywny odczyt, ochronę niezapisanych zmian i kompozycji IME oraz wyścigi z zapisem i kolejnym powrotem do aplikacji.
+
 `python tests/android_emulator_checks.py` instaluje podpisane APK na wydzielonym emulatorze z angielskim interfejsem Androida 15. Test tworzy własny katalog z plikami, wybiera go przez systemowe okno SAF, sprawdza treść plików i mapowania oraz ponownie uruchamia aplikację. Zrzuty ekranu trafiają do `.test-artifacts`. Jako argument można podać ścieżkę do innego APK Atramentu.
 
 `python tests/android_writing_emulator.py` na tym samym emulatorze sprawdza licznik celu dziennego i zapis po użyciu Entera z klawiatury Androida. Odczytuje oryginalne bajty TXT oraz akapity RTF z katalogu SAF. Korzysta z domyślnej klawiatury AOSP LatinIME w układzie English (US), przy rozdzielczości 1200 × 1920 i 320 DPI.
+
+`python tests/android_resume_emulator.py` sprawdza powrót z ekranu głównego po zewnętrznej podmianie TXT i RTF. Wymaga zachowania tego samego procesu i Activity, sprawdza aktualizację ochrony RTF, niezmienione bajty pliku po odczycie oraz dalszą edycję nowej wersji. Przyjmuje opcjonalną ścieżkę do APK.
 
 Po przygotowaniu SDK i zbudowaniu APK ustaw środowisko w PowerShellu w katalogu repozytorium.
 
@@ -72,5 +76,6 @@ Start-Process -FilePath '.build-tools/android-sdk/emulator/emulator.exe' -Window
 while ((& .build-tools/android-sdk/platform-tools/adb.exe -s emulator-5586 shell getprop sys.boot_completed) -ne '1') { Start-Sleep -Seconds 2 }
 python tests/android_emulator_checks.py
 python tests/android_writing_emulator.py
+python tests/android_resume_emulator.py
 & .build-tools/android-sdk/platform-tools/adb.exe -s emulator-5586 emu kill
 ```
