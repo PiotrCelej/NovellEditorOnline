@@ -94,7 +94,7 @@ python -X utf8 tests/android_resume_checks.py
 
 `android_resume_checks.py` ma dziesięć scenariuszy: sygnały wznowienia i selektywny odczyt, RTF i uprawnienia, cały rękopis, niezapisane edycje, pisanie podczas odczytu, oczekiwanie na zapis w tle, IME przed odczytem i w jego trakcie, błąd odczytu podczas IME oraz drugi powrót przed zakończeniem pierwszego odczytu. Wszystkie przeszły; log to `.test-artifacts/android-resume-browser-final.log`.
 
-Testy natywne wymagają uruchomionego, wydzielonego AVD `Atrament_Api35` na `emulator-5586`. Parametry to Nexus 7 2013, AOSP Android 15/API 35, rozdzielczość 1200 × 1920, DPI 320 i klawiatura AOSP LatinIME w układzie English (US). Test pisania używa współrzędnych klawiszy, dlatego te ustawienia mają znaczenie. Konfigurację i polecenia uruchomienia AVD zawiera [native/README.md](../native/README.md#testy-tabletu-z-androidem). Emulator po ostatnich testach został zamknięty.
+Testy natywne wymagają uruchomionego, wydzielonego AVD `Atrament_Api35` na `emulator-5586`. Parametry to Nexus 7 2013, AOSP Android 15/API 35, rozdzielczość 1200 × 1920, DPI 320 i klawiatura AOSP LatinIME w układzie English (US). Test pisania używa współrzędnych klawiszy, dlatego te ustawienia mają znaczenie. Konfigurację i polecenia uruchomienia AVD zawiera [native/README.md](../native/README.md#android-tablet-tests). Emulator po ostatnich testach został zamknięty.
 
 ```powershell
 python -X utf8 tests/android_emulator_checks.py

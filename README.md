@@ -1,25 +1,46 @@
 ﻿# Atrament
 
-Atrament 2.0 jest lokalnym edytorem plików tekstowych Scrivenera dla **Windows, Linuksa i tabletów Android**. Otwórz katalog synchronizacji tekstowej Scrivenera i przypisz TXT/RTF do drzewa powieści, postaci, miejsc lub notatek. Pliki bez mapowania trafiają do gałęzi **Inne**, dostępnej tylko do odczytu.
+Atrament 2.0 is a local editor for Scrivener text files on **Windows, Linux and Android tablets**. Open a Scrivener text sync folder and map its TXT/RTF files to the novel structure, characters, places or notes. Unmapped files appear in the read-only **Other** section.
 
-Mapowania i dane dodatkowe są zapisywane w `Notes/atrament.json`. Aby kontynuować pracę na innym urządzeniu, wystarczy przenieść cały katalog i otworzyć go w Atramencie. Nowe pliki otrzymują formularz mapowania. Przy otwieraniu aplikacja czyta aktualny tekst z dysku bez pytania o akceptację zmian.
+Mappings and additional data are saved in `Notes/atrament.json`. To continue working on another device, transfer the entire folder and open it in Atrament. Newly discovered files are shown in the mapping form. Opening a folder reads the current text from disk without asking you to approve changes.
 
-**Zapisz / Ctrl+S i autozapis zapisują źródła Scrivenera.** Aplikacja nie zawiera integracji Google Drive ani tworzenia niezależnych projektów. Obsługuje katalogi tekstów `Draft/Notes` i płaskie foldery TXT, nie wewnętrzne projekty `.scriv`/`.scrivx`.
+**Save / Ctrl+S and autosave write directly to the Scrivener source files.** The application does not include Google Drive integration or standalone project creation. It supports `Draft/Notes` text folders and flat TXT folders, rather than Scrivener's internal `.scriv`/`.scrivx` projects.
 
-Pozostają: edytor z formatowaniem, drzewo powieści, wyszukiwanie, postacie i miejsca z podświetlaniem nazw, komentarze do fragmentów, Whiteboard i załączniki, licznik słów i cele dzienne, historia i ZIP, tryb skupienia, pełny ekran, kontrast, skalowanie tekstu i pięć języków interfejsu.
+Features include a formatted text editor, novel structure, search, characters and places with name highlighting, comments on text selections, Whiteboard and attachments, word counts and daily goals, history and ZIP export, focus mode, full screen, contrast settings, text scaling and five interface languages.
 
-- [Instrukcja Scrivenera](docs/SCRIVENER.md)
-- [Windows: instalacja i ZIP](installers/windows/README.md)
-- [Linux amd64: pakiet DEB i instalacja](installers/linux/README.md)
-- [Android: APK i instalacja](installers/android/README.md)
-- [Budowanie aplikacji](native/README.md)
-- [Podsumowanie i instrukcje dla kolejnego zespołu agentów](docs/AGENT_HANDOFF.md)
+- [Scrivener guide](docs/SCRIVENER.md) (Polish)
+- [Windows: installation and ZIP package](installers/windows/README.md) (Polish)
+- [Linux amd64: DEB package and installation](installers/linux/README.md) (Polish)
+- [Android: APK and installation](installers/android/README.md) (Polish)
+- [Android tablet user guide](docs/Atrament-Android-User-Guide-EN.pdf) (English PDF)
+- [Build instructions](native/README.md)
+- [Project summary and handoff instructions for the next agent team](docs/AGENT_HANDOFF.md) (Polish)
 
-## Uruchomienie przeglądarkowe
+## Run in a browser
 
-Python 3.10+: `python app.py`, następnie `http://localhost:8000`. Wymagany Chrome/Edge z dostępem do folderów. Na Androidzie użyj natywnego APK.
+With Python 3.10 or later, run the following command from the repository root, then open <http://localhost:8000>:
 
-## Sprawdzenie zmian
+```sh
+python app.py
+```
+
+The server uses only the Python standard library. Chrome or Edge with folder access is required. On Android, use the native APK.
+
+## Verify changes
+
+Browser checks require Playwright:
+
+```powershell
+python -m pip install -r requirements-dev.txt
+```
+
+The tests use Microsoft Edge from its default Windows installation path when available. Otherwise, install Playwright's Chromium:
+
+```powershell
+python -m playwright install chromium
+```
+
+Run the following checks from the repository root. Build the Windows package before running `tools/test_desktop.py`.
 
 ```powershell
 python -m unittest discover -s tests -p "test_*.py"
@@ -30,6 +51,6 @@ python tests/android_resume_checks.py
 python tools/test_desktop.py
 ```
 
-Testy używają syntetycznych projektów. Test Windows uruchamia zapakowany program z izolowanym profilem. Po zbudowaniu pakietów Windows i Androida `python tools/check_packages.py` porównuje je z bieżącym kodem.
+The tests use synthetic projects. The Windows test launches the packaged application with an isolated profile. After building both the Windows and Android packages, `python tools/check_packages.py` compares them with the current source code and verifies the APK's release signature.
 
-Test APK na emulatorze Androida obejmuje wybór folderu przez SAF, mapowanie, edycję i zapis TXT oraz RTF. Konfigurację emulatora opisuje [instrukcja testów](native/README.md#testy-tabletu-z-androidem).
+The Android emulator APK test covers folder selection through the Storage Access Framework (SAF), mapping, editing and saving TXT and RTF files. See the [Android tablet test instructions](native/README.md#android-tablet-tests) for emulator setup.

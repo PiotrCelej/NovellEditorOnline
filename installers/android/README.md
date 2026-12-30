@@ -28,4 +28,4 @@ Aplikacja nie zawiera Google Drive ani tworzenia samodzielnych projektów. Ekspo
 
 APK ma zweryfikowany podpis. Test na emulatorze Nexus 7 z Androidem 15 obejmuje systemowy wybór folderu, mapowanie, zapis TXT i RTF, przełączanie scen z klawiaturą ekranową oraz ponowne otwarcie projektu.
 
-[Pełna instrukcja Scrivenera](../../docs/SCRIVENER.md) · [Konfiguracja testu Androida](../../native/README.md#testy-tabletu-z-androidem)
+[Pełna instrukcja Scrivenera](../../docs/SCRIVENER.md) · [Konfiguracja testu Androida](../../native/README.md#android-tablet-tests)

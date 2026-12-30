@@ -24,4 +24,4 @@ The script writes `docs/Atrament-Android-User-Guide-EN.pdf`. It checks page layo
 
 Rendered pages, two contact sheets and `verification.json` are written to `.test-artifacts/android-guide/`. Inspect these images after changing the guide. The delivered edition was visually reviewed across all 16 pages; the keyboard illustration, main workspace, manuscript illustration and internal links were corrected during that review.
 
-For new captures, use the SDK/emulator setup in [native/README.md](../../native/README.md#testy-tabletu-z-androidem). The helper requires an already running isolated emulator and operates only on that emulator. It does not edit the application source code.
+For new captures, use the SDK/emulator setup in [native/README.md](../../native/README.md#android-tablet-tests). The helper requires an already running isolated emulator and operates only on that emulator. It does not edit the application source code.
